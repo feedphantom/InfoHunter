@@ -1,10 +1,24 @@
-# InfoHunter 🕵️‍♂️
+# InfoHunter
+
+[![Tests](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 InfoHunter is a Python OSINT toolkit for analyzing public information about usernames, email addresses, and domains. It provides a command-line interface and a local Streamlit dashboard, and can create PDF reports.
 
 Use it only for investigations you are authorized to perform. Findings from third-party sources may be incomplete or incorrect and should be independently verified.
 
-## ✨ Features
+## Part of the Hunter suite
+
+InfoHunter is one of six local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
+
+- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
+- [APTHunter](https://github.com/feedphantom/APTHunter) — MITRE ATT&CK group and technique context
+- [DetectionHunter](https://github.com/feedphantom/DetectionHunter) — Windows/Sysmon log review and indicator matching
+- [CaseHunter](https://github.com/feedphantom/CaseHunter) — local investigation cases and evidence
+- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
+
+See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all six tools.
+
+## Features
 
 - Search usernames with Sherlock and Maigret.
 - Check email addresses against breach and account-discovery services.
@@ -25,7 +39,7 @@ Open **Configuración / Settings** and save your **AbuseIPDB** key, then open **
 
 Results can be downloaded as `hunter.bundle/v1`, indexed in HunterSuite and sent to a CaseHunter case with provenance and query time. API keys do not enter these results. The dedicated IP section is separate from the domain/email/username CLI analyses and their PDF reports.
 
-## 🚀 Requirements and setup
+## Requirements and setup
 
 InfoHunter requires Python 3.11 or later. The pinned NumPy dependency does not support Python 3.9 or 3.10. Python 3.14 also installs theHarvester automatically from its pinned upstream revision; Python 3.11–3.13 skip that dependency. Install the Python dependencies from the repository root:
 
@@ -82,13 +96,13 @@ Keep populated credential files outside shared repositories. Common `api-key(s).
 
 See the official projects for [Sherlock](https://github.com/sherlock-project/sherlock), [Maigret](https://github.com/soxoj/maigret), and [Holehe](https://github.com/megadose/holehe) for platform-specific options and troubleshooting.
 
-### 📦 Adding dependencies to InfoHunter
+### Adding dependencies to InfoHunter
 
 Keep Python packages imported by InfoHunter in `requirements.txt`. When adding one, update that file, check that its supported Python versions match the version above, and keep the CI workflow installing the full requirements.
 
 Tools that InfoHunter runs as separate commands can be distributed as Python packages in `requirements.txt` when their dependencies are compatible. Check supported Python versions, use environment markers when a tool only supports some of them, resolve the complete requirements, and test the command integration. Handle missing executables and timeouts, and add or update tests for command arguments and output parsing.
 
-## 🗂️ Project structure
+## Project structure
 
 - `main.py` shares one validation/execution/report flow for interactive and argument-driven CLI use. `app.py` starts Streamlit; `dashboard.py` renders its analysis, configuration, report, and recent-news views.
 - `osint/config.py` is the single provider-key lookup and status surface; `osint/news.py` contains the GDELT and public-advisory adapters, and `osint/ransomwhere.py` contains the Ransomwhere.org metadata lookup.
@@ -97,7 +111,7 @@ Tools that InfoHunter runs as separate commands can be distributed as Python pac
 - `osint/pdf_common.py` contains shared PDF layout helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
 
-## 💻 CLI usage
+## CLI usage
 
 Run the interactive menu:
 
@@ -115,7 +129,7 @@ python main.py --domain example.com
 
 Use one analysis option per command. Each provider reports missing API keys or unavailable optional tools individually.
 
-## 🖥️ Local web dashboard
+## Local web dashboard
 
 Start the dashboard from the repository root:
 
@@ -156,14 +170,14 @@ Completed analyses and matching **Exposición pública** references now offer **
 
 Results are indexed in the local HunterSuite exchange, defaulting to the sibling `HunterSuite/data` directory (`HUNTER_SUITE_DIR` overrides it). Choose an existing open CaseHunter case and send explicitly; queued delivery survives app restarts and is imported when CaseHunter is running. The **HunterSuite** sidebar link opens `http://127.0.0.1:8500`, configurable with `HUNTERSUITE_URL`. These links do not launch the other apps. Automated tests isolate exchange data in temporary directories.
 
-## 🔒 Data and privacy
+## Data and privacy
 
 InfoHunter sends search terms to the providers and tools selected by each analyzer. The News tab sends its query to GDELT, which returns recent coverage references; read the linked publisher's report and do not treat a search result as confirmation. The Ransomwhere.org lookup downloads a cached list of recent public claims and matches the query locally; the query itself is not sent to that service. Review provider policies before use. Results can contain sensitive personal information; protect generated reports and delete them when they are no longer needed. Breach checks report exposure indicators without storing or displaying recovered password values.
 
-## 🤝 Contributing
+## Contributing
 
 Pull requests and bug reports are welcome. For a new source integration, add its selection entry to the dashboard and analyzer, document its external tool or API key requirements, report progress and isolated failures, and test its structured output without network access.
 
-## 📄 License
+## License
 
 MIT License. See [LICENSE](LICENSE).
