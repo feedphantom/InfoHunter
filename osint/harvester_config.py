@@ -129,7 +129,7 @@ def resolve_config_path(value=None) -> Path:
         return _native_path(value)
     if os.environ.get(CONFIG_PATH_ENV, "").strip():
         return _native_path(os.environ[CONFIG_PATH_ENV])
-    candidates = config_candidates()
+    candidates = [path.resolve() for path in config_candidates()]
     # The bundled template supplies new-file fields, not the default write target.
     template = _package_template()
     template = template.resolve() if template is not None else None
