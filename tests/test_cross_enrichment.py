@@ -1,4 +1,5 @@
 """Cross-enrichment tests use a synthetic local index; no network access."""
+from contextlib import closing
 import hashlib
 import os
 from pathlib import Path
@@ -91,6 +92,10 @@ class CrossEnrichmentTests(unittest.TestCase):
         self.assertEqual(len(find_prior_mentions("2606:4700:4700::1111")), 1)
         self.assertEqual(normalize_entity("hxxps://Example[.]com/path"),
                          "example.com")
+        self.assertEqual(normalize_entity("user at example dot com"),
+                         "user@example.com")
+        self.assertEqual(normalize_entity("user [at] example [.] com"),
+                         "user@example.com")
 
     def test_exclude_own_findings_and_malformed_rows_are_tolerated(self):
         seed("InfoHunter", "own-1", "osint · example.com",
@@ -99,9 +104,12 @@ class CrossEnrichmentTests(unittest.TestCase):
         mentions = find_prior_mentions(
             "example.com", exclude={("InfoHunter", "own-1")})
         self.assertEqual([row["producer"] for row in mentions], ["WatchHunter"])
-        with sqlite3.connect(self.directory / "exchange.sqlite3") as db:
-            db.execute("UPDATE search_items SET entity_values='not json',"
-                       "entities='nope' WHERE producer='WatchHunter'")
+        # closing(): sqlite3's own context manager commits but stays open,
+        # which would lock the file against temp-dir cleanup on Windows.
+        with closing(sqlite3.connect(self.directory / "exchange.sqlite3")) as db:
+            with db:
+                db.execute("UPDATE search_items SET entity_values='not json',"
+                           "entities='nope' WHERE producer='WatchHunter'")
         mentions = find_prior_mentions(
             "example.com", exclude={("InfoHunter", "own-1")})
         self.assertEqual([row["match"] for row in mentions], ["mention"])
