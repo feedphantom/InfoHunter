@@ -195,10 +195,8 @@ def search_index(query: str, producers: list[str] | None = None, limit: int = 20
     return rows
 
 
-_DEFANGED_DOT = re.compile(r"\[\.\]|\(\.\)|\{\.\}|\[\s*dot\s*\]|\(\s*dot\s*\)", re.I)
-_DEFANGED_AT = re.compile(r"\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|\[@\]|\(@\))\s*", re.I)
-_SPACED_DOT = re.compile(r"\s+dot\s+", re.I)
-_SPACED_AT = re.compile(r"\s+at\s+", re.I)
+_DEFANGED_DOT = re.compile(r"\[\.\]|\(\.\)|\{\.\}|\[ ?dot ?\]|\( ?dot ?\)", re.I)
+_DEFANGED_AT = re.compile(r"\[ ?at ?\]|\( ?at ?\)|\{ ?at ?\}|\[@\]|\(@\)", re.I)
 _TOKEN_SPLIT = re.compile(r"[^\w.@%+\-]+", re.UNICODE)
 
 
@@ -218,9 +216,12 @@ def normalize_entity(value: object) -> str:
     ``@`` handle marker and a trailing dot, canonicalizes IP addresses and
     IDNA-encodes non-ASCII domains. Returns "" for empty input.
     """
-    text = _refang(str(value or "").strip().strip("<>\"'"))
-    text = _SPACED_AT.sub("@", _SPACED_DOT.sub(".", text))
-    text = re.sub(r"\s*([.@])\s*", r"\1", text)
+    text = str(value or "").strip().strip("<>\"'").casefold()
+    if len(text) > 4096:
+        return ""
+    text = _refang(text).replace(" at ", "@").replace(" dot ", ".")
+    # Entities carry no meaningful whitespace once defanging is undone.
+    text = "".join(text.split())
     if "://" in text:
         text = text.split("://", 1)[1].split("/", 1)[0].rsplit("@", 1)[-1]
         text = text.split(":", 1)[0] if text.count(":") == 1 else text
