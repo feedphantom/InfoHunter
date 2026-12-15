@@ -120,7 +120,7 @@ def config_candidates() -> list[Path]:
         paths.extend((executable_dir / "api-keys.yaml",
                       executable_dir.parent / "theHarvester" / "data" / "api-keys.yaml",
                       executable_dir.parent / "share" / "theHarvester" / "api-keys.yaml"))
-    return list(dict.fromkeys(paths))
+    return list(dict.fromkeys(path.resolve() for path in paths))
 
 
 def resolve_config_path(value=None) -> Path:
@@ -132,6 +132,7 @@ def resolve_config_path(value=None) -> Path:
     candidates = config_candidates()
     # The bundled template supplies new-file fields, not the default write target.
     template = _package_template()
+    template = template.resolve() if template is not None else None
     return next((path for path in candidates if path != template and path.is_file()), candidates[0])
 
 
