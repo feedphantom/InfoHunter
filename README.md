@@ -6,6 +6,8 @@ InfoHunter is a Python OSINT toolkit for analyzing public information about user
 
 Use it only for investigations you are authorized to perform. Findings from third-party sources may be incomplete or incorrect and should be independently verified.
 
+![InfoHunter local OSINT dashboard](assets/infohunter-overview.png)
+
 ## Part of the Hunter suite
 
 InfoHunter is one of six local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
