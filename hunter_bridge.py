@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import uuid
 
@@ -191,6 +193,192 @@ def search_index(query: str, producers: list[str] | None = None, limit: int = 20
         row["finding"] = json.loads(row.pop("body"))
         row.pop("searchable", None)
     return rows
+
+
+_DEFANGED_DOT = re.compile(r"\[\.\]|\(\.\)|\{\.\}|\[ ?dot ?\]|\( ?dot ?\)", re.I)
+_DEFANGED_AT = re.compile(r"\[ ?at ?\]|\( ?at ?\)|\{ ?at ?\}|\[@\]|\(@\)", re.I)
+_TOKEN_SPLIT = re.compile(r"[^\w.@%+\-]+", re.UNICODE)
+
+
+def _refang(text: str) -> str:
+    """Undo common defanging (example[.]com, user[at]example.com, hxxp)."""
+    text = re.sub(r"(?i)\bhxxps\b", "https", text)
+    text = re.sub(r"(?i)\bhxxp\b", "http", text)
+    text = _DEFANGED_AT.sub("@", text)
+    text = _DEFANGED_DOT.sub(".", text)
+    return text
+
+
+def normalize_entity(value: object) -> str:
+    """Normalize a domain/IP/email/username the way index matching compares it.
+
+    Casefolds, refangs defanged forms, drops a URL scheme/path, a leading
+    ``@`` handle marker and a trailing dot, canonicalizes IP addresses and
+    IDNA-encodes non-ASCII domains. Returns "" for empty input.
+    """
+    text = str(value or "").strip().strip("<>\"'").casefold()
+    if len(text) > 4096:
+        return ""
+    text = _refang(text).replace(" at ", "@").replace(" dot ", ".")
+    # Entities carry no meaningful whitespace once defanging is undone.
+    text = "".join(text.split())
+    if "://" in text:
+        text = text.split("://", 1)[1].split("/", 1)[0].rsplit("@", 1)[-1]
+        text = text.split(":", 1)[0] if text.count(":") == 1 else text
+    text = text.strip().strip("<>[](){}.,;:\"'").casefold().rstrip(".")
+    if text.startswith("@") and text.count("@") == 1:
+        text = text[1:]
+    if not text:
+        return ""
+    try:
+        return str(ipaddress.ip_address(text.strip("[]")))
+    except ValueError:
+        pass
+    host = text.rsplit("@", 1)[-1]
+    if "." in host and not host.isascii():
+        try:
+            encoded = host.encode("idna").decode("ascii")
+            text = text[: len(text) - len(host)] + encoded
+        except UnicodeError:
+            pass
+    return text
+
+
+def _search_variants(normalized: str, raw: str) -> list[str]:
+    """Substrings that may appear in the casefolded ``searchable`` column."""
+    variants = {normalized, raw.strip().casefold()}
+    dotted = normalized.replace(".", "[.]")
+    variants.add(dotted)
+    for at_form in ("[at]", "(at)", "[@]", " [at] ", " (at) "):
+        variants.add(normalized.replace("@", at_form))
+        variants.add(dotted.replace("@", at_form))
+    if "@" not in normalized:
+        variants.add("@" + normalized)
+    try:
+        exploded = ipaddress.ip_address(normalized).exploded.casefold()
+        variants.add(exploded)
+        variants.add(":".join(part.lstrip("0") or "0"
+                              for part in exploded.split(":")))
+    except ValueError:
+        pass
+    return sorted(variant for variant in variants if variant)
+
+
+def _json_list(raw: object) -> list:
+    try:
+        parsed = json.loads(raw) if isinstance(raw, str) else []
+    except (ValueError, TypeError):
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
+def _row_matches(row: dict, normalized: str) -> str:
+    """Return "entity", "mention" or "" for one candidate index row."""
+    values = [str(value) for value in _json_list(row.get("entity_values"))]
+    values += [str(item.get("value", "")) for item in _json_list(row.get("entities"))
+               if isinstance(item, dict)]
+    if any(normalize_entity(value) == normalized for value in values if value):
+        return "entity"
+    text = _refang(" ".join(str(row.get(field, "")) for field in
+                             ("title", "summary", "case_label", "searchable")))
+    for token in _TOKEN_SPLIT.split(text.casefold()):
+        if token and normalize_entity(token) == normalized:
+            return "mention"
+    return ""
+
+
+def find_prior_mentions(entity: object, limit: int = 20,
+                        exclude: set[tuple[str, str]] | None = None) -> list[dict]:
+    """Read-only cross-enrichment lookup in the shared local index.
+
+    Returns prior cases/findings whose recorded entities or text mention
+    ``entity`` exactly (after normalization), newest first, with the
+    producing tool and case reference. Never creates the suite directory or
+    database, never uses the network, and returns [] when the index is
+    absent, unreadable or corrupt so analysis is never blocked. ``exclude``
+    holds ``(producer, id)`` pairs, e.g. the current session's own findings.
+    """
+    normalized = normalize_entity(entity)
+    if not normalized or len(normalized) > 500:
+        return []
+    database = suite_data_dir() / "exchange.sqlite3"
+    if not database.is_file():
+        return []
+    variants = _search_variants(normalized, str(entity))
+    where = " OR ".join("instr(searchable,?)>0" for _ in variants)
+    fetch = min(max(int(limit), 1), 100) * 10
+    # Without a WAL sidecar, immutable=1 guarantees no -wal/-shm files are
+    # created next to the index. With one present (another app may hold the
+    # index open), mode=ro still reads the latest committed rows.
+    wal = database.with_name(database.name + "-wal")
+    try:
+        mode = "mode=ro" if wal.is_file() and wal.stat().st_size else "immutable=1"
+        db = sqlite3.connect(database.resolve().as_uri() + "?" + mode,
+                             uri=True, timeout=2)
+        try:
+            db.row_factory = sqlite3.Row
+            rows = [dict(row) for row in db.execute(
+                "SELECT producer,id,case_id,case_label,title,summary,source,"
+                "source_url,severity,kind,observed_at,entity_values,entities,"
+                "searchable,updated_at FROM search_items WHERE " + where +
+                " ORDER BY updated_at DESC,producer,title LIMIT ?",
+                (*variants, fetch))]
+        finally:
+            db.close()
+    except (sqlite3.Error, OSError, ValueError):
+        return []
+    mentions = []
+    seen = set()
+    for row in rows:
+        key = (row["producer"], row["id"], row["case_id"])
+        if key in seen or (exclude and (row["producer"], row["id"]) in exclude):
+            continue
+        match = _row_matches(row, normalized)
+        if not match:
+            continue
+        seen.add(key)
+        mentions.append({
+            "producer": row["producer"], "id": row["id"],
+            "case_id": row["case_id"], "case_label": row["case_label"],
+            "title": row["title"], "summary": row["summary"],
+            "source": row["source"], "source_url": safe_web_url(row["source_url"]),
+            "severity": row["severity"], "kind": row["kind"],
+            "observed_at": row["observed_at"], "updated_at": row["updated_at"],
+            "entity_values": [str(value) for value in _json_list(row["entity_values"])],
+            "match": match,
+        })
+        if len(mentions) >= min(max(int(limit), 1), 100):
+            break
+    return mentions
+
+
+def render_prior_mentions(entity: str, mentions: list[dict],
+                          language: str = "es") -> None:
+    """Warn in the UI when an entity already appears in the local index."""
+    import streamlit as st
+    tr = lambda es, en: en if language == "en" else es  # noqa: E731
+    if not mentions:
+        st.caption(tr(
+            f"Sin menciones previas de «{entity}» en el índice compartido local.",
+            f"No prior mentions of “{entity}” in the local shared index."))
+        return
+    st.warning(tr(
+        f"«{entity}» ya aparece en {len(mentions)} caso(s)/hallazgo(s) "
+        "previos del índice compartido local:",
+        f"“{entity}” already appears in {len(mentions)} prior case(s)/"
+        "finding(s) in the local shared index:"))
+    st.dataframe([{
+        tr("Herramienta", "Tool"): row["producer"],
+        tr("Caso", "Case"): row["case_label"] or row["case_id"] or "—",
+        tr("Hallazgo", "Finding"): row["title"],
+        tr("Fuente", "Source"): row["source"] or "—",
+        tr("Fecha", "Date"): (row["observed_at"] or row["updated_at"] or "")[:10] or "—",
+    } for row in mentions], hide_index=True, width="stretch")
+    st.caption(tr(
+        "Consulta solo local, sin red. Una coincidencia previa no establece "
+        "identidad ni atribución; verifica el contexto original.",
+        "Local-only lookup, no network. A prior match does not establish "
+        "identity or attribution; verify the original context."))
 
 
 def index_stats() -> list[dict]:

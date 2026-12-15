@@ -191,6 +191,10 @@ def render_analysis_tab() -> None:
                 st.session_state.pop("generated_pdf", None)
             else:
                 try:
+                    # Cross-enrichment is captured before analysis/indexing so
+                    # this run's own findings never count as prior mentions.
+                    from hunter_bridge import find_prior_mentions
+                    prior_mentions = find_prior_mentions(normalized_target)
                     started_at = datetime.now().astimezone()
                     started_clock = time.perf_counter()
                     with st.status(tr("Consultando las fuentes seleccionadas…"), expanded=True) as progress:
@@ -217,6 +221,7 @@ def render_analysis_tab() -> None:
                         "selected_sources": list(selected_sources),
                         "result": result,
                         "started_at": started_at.isoformat(timespec="seconds"),
+                        "cross_enrichment": prior_mentions,
                         "duration_seconds": round(time.perf_counter() - started_clock, 1),
                     }
                     st.session_state.pop("generated_pdf", None)
@@ -266,6 +271,18 @@ def render_analysis_tab() -> None:
             message = tr("{count} fuente(s) requieren atención. Sus detalles aparecen abiertos debajo.").format(count=problem_count)
             st.warning(message)
 
+        from osint.bundles import analysis_bundle
+        from hunter_bridge import find_prior_mentions, render_prior_mentions
+        bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"))
+        mentions = saved.get("cross_enrichment")
+        if mentions is None:  # Result saved before cross-enrichment existed.
+            mentions = find_prior_mentions(
+                normalized_target,
+                exclude={("InfoHunter", finding["id"]) for finding in bundle.get("findings", [])},
+            )
+        render_prior_mentions(normalized_target, mentions,
+                              language=st.session_state.get("ui_language", "es"))
+
         st.dataframe(
             [{tr("Fuente"): source, tr("Estado"): tr(statuses[source])} for source in source_values],
             hide_index=True,
@@ -278,9 +295,7 @@ def render_analysis_tab() -> None:
         for source, value in source_values.items():
             _render_source_details(source, value)
 
-        from osint.bundles import analysis_bundle
         from hunter_bridge import index_bundle, render_case_handoff
-        bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"))
         if bundle.get("findings"):
             try:
                 index_bundle(bundle)
