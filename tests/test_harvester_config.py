@@ -196,13 +196,13 @@ class HarvesterConfigurationTests(unittest.TestCase):
 
     def test_path_selection_expands_variables_spaces_home_and_relative_paths(self):
         with patch.dict(os.environ, {CONFIG_PATH_ENV: str(self.path), "INFOHUNTER_TEST_DIR": str(self.directory)}):
-            self.assertEqual(resolve_config_path(), self.path)
-            self.assertEqual(config_candidates()[0], self.path)
-            self.assertEqual(resolve_config_path("%INFOHUNTER_TEST_DIR%/claves privadas ñ.yaml"), self.path)
-            self.assertEqual(resolve_config_path("$INFOHUNTER_TEST_DIR/claves privadas ñ.yaml"), self.path)
+            self.assertEqual(resolve_config_path(), self.path.resolve())
+            self.assertEqual(config_candidates()[0], self.path.resolve())
+            self.assertEqual(resolve_config_path("%INFOHUNTER_TEST_DIR%/claves privadas ñ.yaml"), self.path.resolve())
+            self.assertEqual(resolve_config_path("$INFOHUNTER_TEST_DIR/claves privadas ñ.yaml"), self.path.resolve())
         with patch.object(harvester_config, "ROOT", self.directory):
-            self.assertEqual(resolve_config_path("relative keys.yaml"), self.directory / "relative keys.yaml")
-        self.assertEqual(resolve_config_path("~/.theHarvester/api-keys.yaml"), Path.home() / ".theHarvester" / "api-keys.yaml")
+            self.assertEqual(resolve_config_path("relative keys.yaml"), (self.directory / "relative keys.yaml").resolve())
+        self.assertEqual(resolve_config_path("~/.theHarvester/api-keys.yaml"), (Path.home() / ".theHarvester" / "api-keys.yaml").resolve())
 
     def test_rejects_foreign_absolute_paths(self):
         value = "/home/example/keys.yaml" if os.name == "nt" else "C:\\Users\\example\\keys.yaml"
