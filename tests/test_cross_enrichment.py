@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import sqlite3
+import sys
 import tempfile
 from types import ModuleType
 import unittest
@@ -125,9 +126,16 @@ class CrossEnrichmentUITests(unittest.TestCase):
         adapter = ModuleType("hunter_osint")
         adapter.render_enrichment = Mock()
         adapter.lookup_bundle = lambda finding: make_bundle("Hunter OSINT", [finding])
-        modules = patch.dict("sys.modules", {"hunter_osint": adapter})
-        modules.start()
-        self.addCleanup(modules.stop)
+        # Restore only this entry afterwards: patch.dict("sys.modules", ...)
+        # would also drop modules first imported during the test (numpy via
+        # st.dataframe), and numpy cannot be loaded twice in one process.
+        previous = sys.modules.get("hunter_osint")
+        sys.modules["hunter_osint"] = adapter
+        self.addCleanup(
+            lambda: sys.modules.pop("hunter_osint", None)
+            if previous is None
+            else sys.modules.__setitem__("hunter_osint", previous)
+        )
         for name in ("index_bundle", "render_case_handoff"):
             mocked = patch(f"hunter_bridge.{name}")
             mocked.start()

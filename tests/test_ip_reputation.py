@@ -1,6 +1,7 @@
 """IP section tests use synthetic API values and a stubbed external adapter."""
 from contextlib import ExitStack
 import os
+import sys
 from pathlib import Path
 import tempfile
 from types import ModuleType
@@ -25,7 +26,16 @@ class IPReputationTests(unittest.TestCase):
         self.adapter = ModuleType("hunter_osint")
         self.adapter.render_enrichment = Mock()
         self.adapter.lookup_bundle = lambda finding: make_bundle("Hunter OSINT", [finding], [{"type": "ip", "value": "1.1.1.1"}])
-        self.stack.enter_context(patch.dict("sys.modules", {"hunter_osint": self.adapter}))
+        # Restore only this entry afterwards: patch.dict("sys.modules", ...)
+        # would also drop modules first imported during the test (numpy via
+        # st.dataframe), and numpy cannot be loaded twice in one process.
+        previous = sys.modules.get("hunter_osint")
+        sys.modules["hunter_osint"] = self.adapter
+        self.stack.callback(
+            lambda: sys.modules.pop("hunter_osint", None)
+            if previous is None
+            else sys.modules.__setitem__("hunter_osint", previous)
+        )
         self.index = self.stack.enter_context(patch("hunter_bridge.index_bundle"))
         self.handoff = self.stack.enter_context(patch("hunter_bridge.render_case_handoff"))
 
@@ -114,7 +124,7 @@ class IPReputationTests(unittest.TestCase):
         self.assertEqual(app.text_input(key="ip_reputation_target").value, "2606:4700:4700::1111")
         self.assertEqual(set(app.query_params), {"keep"})
         self.assertEqual(self.adapter.render_enrichment.call_args.args, (["2606:4700:4700::1111"],))
-        self.assertFalse(app.session_state.filtered_state.get("ip_reputation_results"))
+        self.assertFalse(app.session_state.get("ip_reputation_results"))
         self.index.assert_not_called()
         app.text_input(key="ip_reputation_target").set_value("8.8.8.8").run()
         self.assertFalse(app.exception)
