@@ -2,7 +2,8 @@ altair==5.5.0
 attrs==25.4.0
 blinker==1.9.0
 cachetools==6.2.0
-certifi==2026.11.20
+certifi==2026.11.20; python_version < "3.14"
+certifi==2026.10.18; python_version >= "3.14"
 charset-normalizer==3.5.3
 click==8.5.1
 click-plugins==1.1.1.2
@@ -61,7 +62,8 @@ urllib3==2.8.0
 watchdog==6.0.0
 xlsxwriter==3.3.5
 
-PyYAML==6.0.4
+PyYAML==6.0.4; python_version < "3.14"
+PyYAML==6.0.3; python_version >= "3.14"
 sherlock-project==0.16.2
 maigret==0.6.7
 holehe==1.61
