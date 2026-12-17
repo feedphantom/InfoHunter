@@ -208,6 +208,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
+# Local domain snapshot histories (targets are hashed in filenames)
+/data/domain-snapshots/
+
 # reports PDF files
 /reports/*.pdf
 

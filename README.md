@@ -31,6 +31,7 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
 - Query public IPv4/IPv6 reputation with AbuseIPDB and routing context with RIPEstat from the IP reputation dashboard section.
 - See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
+- Keep a bounded local snapshot after each domain analysis and see what changed since the previous one: new or vanished subdomains, changed DNS records, and new, expired or vanished crt.sh certificates.
 
 Some providers require API keys. Sources without configured keys report their own status while other sources can continue.
 
@@ -111,6 +112,7 @@ Tools that InfoHunter runs as separate commands can be distributed as Python pac
 - `osint/config.py` is the single provider-key lookup and status surface; `osint/news.py` contains the GDELT and public-advisory adapters, and `osint/ransomwhere.py` contains the Ransomwhere.org metadata lookup.
 - `osint/results.py` defines the normalized `SourceResult` contract; `osint/concurrency.py` applies it to source execution.
 - Domain, email, and username analyzers support structured results for the dashboard and keep legacy payloads for existing CLI/report callers.
+- `osint/domain_snapshots.py` normalizes domain results into bounded local snapshots and diffs successive analyses (subdomains, DNS, certificates) without any network access.
 - `osint/pdf_common.py` contains shared PDF layout helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
 
@@ -174,6 +176,14 @@ Completed analyses and matching **Exposición pública** references now offer **
 Results are indexed in the local HunterSuite exchange, defaulting to the sibling `HunterSuite/data` directory (`HUNTER_SUITE_DIR` overrides it). Choose an existing open CaseHunter case and send explicitly; queued delivery survives app restarts and is imported when CaseHunter is running. The **HunterSuite** sidebar link opens `http://127.0.0.1:8500`, configurable with `HUNTERSUITE_URL`. These links do not launch the other apps. Automated tests isolate exchange data in temporary directories.
 
 When you analyze a domain, email or username, or enter an IP in the IP reputation section, InfoHunter also checks that shared index for prior mentions of the same entity and warns in the dashboard, naming the producing tool, the case (when recorded) and the finding. Matching is exact after normalization (case, defanged forms such as `example[.]com` or `user[at]example.com`, `@handle` markers, trailing dots and IP canonicalization), so lookalikes such as `evil-example.com` do not match `example.com`. The check is read-only and local: it never creates the exchange database, makes no network requests, and silently reports no prior mentions if the index is absent or unreadable. A prior match does not establish identity or attribution; verify the original context in the producing tool.
+
+## Domain snapshots and diff
+
+After a domain analysis in the dashboard or CLI, InfoHunter saves a local snapshot of what the selected sources reported — subdomains (crt.sh, Sublist3r, theHarvester), DNS records (resolver and Google DoH A answers) and certificate-transparency certificates from the new `certificates_crtsh` source, which shares one crt.sh response with the subdomain source. On the next analysis of the same domain, the dashboard shows **Cambios desde el último análisis / Changes since the last analysis**: subdomains that appeared or vanished, DNS records added or removed per type, and certificates that are new, expired since the previous snapshot, or no longer listed. The CLI prints a one-line summary of the same diff.
+
+Snapshots live in `data/domain-snapshots/` (Git-ignored; `INFOHUNTER_SNAPSHOT_DIR` overrides the location, `INFOHUNTER_DOMAIN_SNAPSHOTS=0` disables them). Storage is bounded: at most 20 snapshots per domain and 100 domains, with the oldest pruned, and each history file is named by the SHA-256 of the domain so a directory listing does not reveal targets. No snapshot is stored when an analysis produced no comparable section, and a section that a source failed to produce (or that was not selected) is reported as not comparable instead of showing every entry as removed. When the selected sources differ between analyses, the dashboard warns that part of the change may reflect the selection.
+
+A diff is evidence of what the selected sources returned at two moments, not proof of what changed on the domain: certificate-transparency logs are append-only and may lag, subdomain enumeration is incomplete, and DNS answers can vary by resolver. Verify the original context before acting on a change; a new subdomain or certificate does not by itself establish ownership, compromise or attribution.
 
 ## Data and privacy
 
