@@ -12,7 +12,8 @@ _SENSITIVE = re.compile(r"password|passwd|passphrase|secret|token|api.?key|autho
 _PROVIDER_URLS = {
     "google_doh": "https://dns.google/resolve", "github_profile": "https://github.com",
     "whois": "https://lookup.icann.org", "dns": "https://www.dnspython.org",
-    "subdomains_crtsh": "https://crt.sh", "subdomains_sublist3r": "https://github.com/aboul3la/Sublist3r",
+    "subdomains_crtsh": "https://crt.sh", "certificates_crtsh": "https://crt.sh",
+    "subdomains_sublist3r": "https://github.com/aboul3la/Sublist3r",
     "hunter": "https://hunter.io", "theharvester": "https://github.com/laramies/theHarvester",
     "wayback": "https://web.archive.org", "shodan": "https://www.shodan.io",
     "virustotal": "https://www.virustotal.com", "hibp": "https://haveibeenpwned.com",

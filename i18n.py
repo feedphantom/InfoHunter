@@ -4,6 +4,23 @@ import streamlit as st
 
 
 TRANSLATIONS = {
+    "Cambios desde el último análisis": "Changes since the last analysis",
+    "Los snapshots locales de dominio están desactivados (INFOHUNTER_DOMAIN_SNAPSHOTS=0).": "Local domain snapshots are disabled (INFOHUNTER_DOMAIN_SNAPSHOTS=0).",
+    "No se guardó snapshot: este análisis no produjo subdominios, DNS ni certificados comparables.": "No snapshot was saved: this analysis produced no comparable subdomains, DNS or certificates.",
+    "No se pudo guardar el snapshot local de dominio; el resultado sigue disponible.": "The local domain snapshot could not be saved; the result remains available.",
+    "Primer snapshot local guardado para este dominio ({subdomains} subdominios, {certificates} certificados). El próximo análisis mostrará los cambios.": "First local snapshot saved for this domain ({subdomains} subdomains, {certificates} certificates). The next analysis will show changes.",
+    "Comparado con el snapshot del {date}. Solo se comparan las secciones disponibles en ambos análisis.": "Compared with the snapshot from {date}. Only sections available in both analyses are compared.",
+    "Sin comparar por falta de datos en uno de los análisis: {sections}.": "Not compared because one analysis lacks the data: {sections}.",
+    "Ojo: las fuentes seleccionadas difieren entre análisis; parte del cambio puede deberse a la selección, no al dominio.": "Note: the selected sources differ between analyses; part of the change may reflect the selection, not the domain.",
+    "Sin cambios en subdominios, DNS ni certificados desde el último análisis.": "No subdomain, DNS or certificate changes since the last analysis.",
+    "Subdominios": "Subdomains",
+    "Nuevos ({count}):": "New ({count}):",
+    "Ya no aparecen ({count}):": "No longer present ({count}):",
+    "Registros DNS cambiados": "Changed DNS records",
+    "Certificados (crt.sh)": "Certificates (crt.sh)",
+    "Caducados desde el último análisis ({count}):": "Expired since the last analysis ({count}):",
+    "{names} · caduca {date} · {issuer}": "{names} · expires {date} · {issuer}",
+    "Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real del dominio.": "A change reflects what the selected sources returned; verify the context before attributing it to a real domain change.",
     "Descargar hunter.bundle/v1": "Download hunter.bundle/v1",
     "No se pudo actualizar el índice compartido; el resultado sigue disponible.": "The shared index could not be updated; the result remains available.",
     "Documentación": "Documentation",
