@@ -88,3 +88,9 @@ def render_ip_reputation_tab() -> None:
         tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2),
         file_name="infohunter-ip.hunter.json", mime="application/json", key="ip_reputation_bundle_download",
     )
+    from osint.stix_export import export_stix
+    st.download_button(
+        tr("Descargar STIX 2.1"), export_stix(bundle),
+        file_name="infohunter-ip.stix.json", mime="application/stix+json", key="ip_reputation_stix_download",
+    )
+    st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))

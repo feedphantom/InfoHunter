@@ -10,6 +10,14 @@ been published yet.
 
 ### Added
 
+- STIX 2.1 export next to every `hunter.bundle/v1` download (analysis,
+  public exposure and IP reputation): identity, report, observables and
+  `unknown`-type indicators, and finding notes with bounded redacted
+  evidence. Every finding is labeled unverified with no confidence
+  assessment, ids are deterministic, and provider secrets, breach previews
+  and local paths stay out. No automatic attribution and no TLP marking;
+  see the README for the exact limits.
+
 - Versioned-release groundwork: `VERSION`, this changelog and
   `RELEASING.md`, so HunterSuite can pin known-good combinations of the
   suite once tags are published.

@@ -31,6 +31,7 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
 - Query public IPv4/IPv6 reputation with AbuseIPDB and routing context with RIPEstat from the IP reputation dashboard section.
 - See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
+- Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)).
 - Keep a bounded local snapshot after each domain analysis and see what changed since the previous one: new or vanished subdomains, changed DNS records, and new, expired or vanished crt.sh certificates.
 
 Some providers require API keys. Sources without configured keys report their own status while other sources can continue.
@@ -112,6 +113,7 @@ Tools that InfoHunter runs as separate commands can be distributed as Python pac
 - `osint/config.py` is the single provider-key lookup and status surface; `osint/news.py` contains the GDELT and public-advisory adapters, and `osint/ransomwhere.py` contains the Ransomwhere.org metadata lookup.
 - `osint/results.py` defines the normalized `SourceResult` contract; `osint/concurrency.py` applies it to source execution.
 - Domain, email, and username analyzers support structured results for the dashboard and keep legacy payloads for existing CLI/report callers.
+- `osint/stix_export.py` builds the STIX 2.1 bundle from a redacted hunter bundle.
 - `osint/domain_snapshots.py` normalizes domain results into bounded local snapshots and diffs successive analyses (subdomains, DNS, certificates) without any network access.
 - `osint/pdf_common.py` contains shared PDF layout helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
@@ -176,6 +178,50 @@ Completed analyses and matching **Exposición pública** references now offer **
 Results are indexed in the local HunterSuite exchange, defaulting to the sibling `HunterSuite/data` directory (`HUNTER_SUITE_DIR` overrides it). Choose an existing open CaseHunter case and send explicitly; queued delivery survives app restarts and is imported when CaseHunter is running. The **HunterSuite** sidebar link opens `http://127.0.0.1:8500`, configurable with `HUNTERSUITE_URL`. These links do not launch the other apps. Automated tests isolate exchange data in temporary directories.
 
 When you analyze a domain, email or username, or enter an IP in the IP reputation section, InfoHunter also checks that shared index for prior mentions of the same entity and warns in the dashboard, naming the producing tool, the case (when recorded) and the finding. Matching is exact after normalization (case, defanged forms such as `example[.]com` or `user[at]example.com`, `@handle` markers, trailing dots and IP canonicalization), so lookalikes such as `evil-example.com` do not match `example.com`. The check is read-only and local: it never creates the exchange database, makes no network requests, and silently reports no prior mentions if the index is absent or unreadable. A prior match does not establish identity or attribution; verify the original context in the producing tool.
+
+## STIX 2.1 export
+
+Wherever the dashboard offers a `hunter.bundle/v1` download — a completed
+domain/email/username analysis, **Exposición pública** results, and the IP
+reputation section — it also offers **Descargar STIX 2.1 / Download STIX
+2.1**. The STIX bundle is built locally from the same redacted hunter bundle,
+with no new dependency and no network access: an `InfoHunter` system
+`identity` creates a `report` (published at export time) referencing one
+`note` per finding (title, summary, source, provenance, dates, and bounded
+redacted evidence), an `observed-data` object when the finding mentions
+mappable observables, the observables themselves (`domain-name`,
+`ipv4-addr`, `ipv6-addr`, `url`, `email-addr`, `user-account`, `file` by
+hash), and an `indicator` with a STIX pattern for each observable target.
+
+Limits, deliberately:
+
+- **Everything is unverified.** InfoHunter makes no analyst assessment, so
+  findings carry the `unverified` and `confidence-unassessed` labels and no
+  STIX `confidence` value; the report is labeled
+  `contains-unverified-findings`. News stays coverage metadata and
+  ransomware entries stay unverified public claims (kind label preserved).
+- **No invented attribution or maliciousness.** Indicators use
+  `indicator_types: ["unknown"]`: a public source returning data about a
+  domain, email, username or IP does not establish that it is malicious or
+  compromised, and a matching handle does not establish identity. No
+  `attributed-to` or `indicates` relationship is generated.
+- **Same redaction as the hunter bundle, plus a second pass.** Breach
+  sources contribute only state and counts; provider secrets, credential
+  fields and raw breach previews never enter the export. Evidence embedded
+  in finding notes is additionally scrubbed of sensitive keys,
+  credential-looking values and local-path-looking text, and bounded in
+  size. Fallback recent advisories are not exported as search matches.
+- **Deterministic IDs.** SCO ids follow the STIX 2.1 UUIDv5
+  contributing-properties algorithm; other ids are UUIDv5 values derived
+  from the stable finding ids and patterns, so re-exporting the same
+  results yields the same object ids (some validators warn that SDO ids are
+  not UUIDv4 — that is the trade-off for stable ids). External references
+  carry no `hashes`, because InfoHunter does not fetch the referenced
+  content for the export.
+- **No marking is applied.** The bundle carries no TLP or other
+  `marking-definition`; review it before sharing, as with every export. It
+  is a one-way export: InfoHunter does not import STIX, and the PDF reports
+  are unchanged.
 
 ## Domain snapshots and diff
 
