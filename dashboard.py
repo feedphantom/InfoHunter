@@ -89,7 +89,8 @@ SOURCE_OPTIONS = {
     "Dominio": [
         "google_doh",
         "whois", "dns", "subdomains_sublist3r", "subdomains_crtsh",
-        "hunter", "theharvester", "wayback", "shodan", "virustotal",
+        "certificates_crtsh", "hunter", "theharvester", "wayback",
+        "shodan", "virustotal",
     ],
     "Email": ["hibp", "breachdirectory", "holehe", "intelx"],
     "Usuario": ["github_profile", "sherlock_profiles", "maigret_profiles"],
@@ -156,6 +157,90 @@ def _render_source_details(source: str, value) -> None:
             st.write(value)
 
 
+def _snapshot_lines(values, limit=50):
+    lines = [f"- `{value}`" for value in values[:limit]]
+    if len(values) > limit:
+        lines.append(tr("y {count} más").format(count=len(values) - limit))
+    return lines
+
+
+def _render_domain_snapshot(snapshot_info) -> None:
+    """Show the local snapshot diff captured when this analysis ran."""
+    if not isinstance(snapshot_info, dict):
+        return
+    st.markdown(f"#### {tr('Cambios desde el último análisis')}")
+    if not snapshot_info.get("saved"):
+        reason = snapshot_info.get("reason")
+        if reason == "disabled":
+            st.caption(tr("Los snapshots locales de dominio están desactivados (INFOHUNTER_DOMAIN_SNAPSHOTS=0)."))
+        elif reason == "no_comparable_data":
+            st.caption(tr("No se guardó snapshot: este análisis no produjo subdominios, DNS ni certificados comparables."))
+        else:
+            st.warning(tr("No se pudo guardar el snapshot local de dominio; el resultado sigue disponible."))
+        return
+    diff = snapshot_info.get("diff")
+    if not diff:
+        counts = snapshot_info.get("counts") or {}
+        st.info(tr("Primer snapshot local guardado para este dominio ({subdomains} subdominios, {certificates} certificados). El próximo análisis mostrará los cambios.").format(
+            subdomains=counts.get("subdomains", 0),
+            certificates=counts.get("certificates", 0),
+        ))
+        return
+    st.caption(tr("Comparado con el snapshot del {date}. Solo se comparan las secciones disponibles en ambos análisis.").format(
+        date=diff.get("previous_at") or snapshot_info.get("previous_at") or ""))
+    if diff.get("not_comparable"):
+        st.caption(tr("Sin comparar por falta de datos en uno de los análisis: {sections}.").format(
+            sections=", ".join(diff["not_comparable"])))
+    if any((diff.get("source_sets_differ") or {}).values()):
+        st.caption(tr("Ojo: las fuentes seleccionadas difieren entre análisis; parte del cambio puede deberse a la selección, no al dominio."))
+    if not diff.get("has_changes"):
+        st.success(tr("Sin cambios en subdominios, DNS ni certificados desde el último análisis."))
+        return
+    subdomains = diff.get("subdomains") or {}
+    if subdomains.get("added") or subdomains.get("removed"):
+        st.markdown(f"**{tr('Subdominios')}**")
+        if subdomains.get("added"):
+            st.markdown(tr("Nuevos ({count}):").format(count=len(subdomains["added"])))
+            st.markdown("\n".join(_snapshot_lines(subdomains["added"])))
+        if subdomains.get("removed"):
+            st.markdown(tr("Ya no aparecen ({count}):").format(count=len(subdomains["removed"])))
+            st.markdown("\n".join(_snapshot_lines(subdomains["removed"])))
+    dns_changes = diff.get("dns") or {}
+    if dns_changes:
+        st.markdown(f"**{tr('Registros DNS cambiados')}**")
+        for record_type, change in dns_changes.items():
+            st.markdown(f"**{record_type}**")
+            for value in change.get("added", [])[:50]:
+                st.markdown(f"- `+ {value}`")
+            for value in change.get("removed", [])[:50]:
+                st.markdown(f"- `- {value}`")
+    certificates = diff.get("certificates") or {}
+
+    def certificate_label(certificate):
+        names = ", ".join(certificate.get("names") or []) or certificate.get("common_name") or ""
+        return tr("{names} · caduca {date} · {issuer}").format(
+            names=names, date=certificate.get("not_after") or "",
+            issuer=certificate.get("issuer_name") or "")
+
+    if certificates.get("new") or certificates.get("expired") or certificates.get("removed"):
+        st.markdown(f"**{tr('Certificados (crt.sh)')}**")
+        if certificates.get("new"):
+            st.markdown(tr("Nuevos ({count}):").format(count=len(certificates["new"])))
+            st.markdown("\n".join(_snapshot_lines(
+                [certificate_label(item) for item in certificates["new"]])))
+        if certificates.get("expired"):
+            st.markdown(tr("Caducados desde el último análisis ({count}):").format(
+                count=len(certificates["expired"])))
+            st.markdown("\n".join(_snapshot_lines(
+                [certificate_label(item) for item in certificates["expired"]])))
+        if certificates.get("removed"):
+            st.markdown(tr("Ya no aparecen ({count}):").format(
+                count=len(certificates["removed"])))
+            st.markdown("\n".join(_snapshot_lines(
+                [certificate_label(item) for item in certificates["removed"]])))
+    st.caption(tr("Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real del dominio."))
+
+
 def render_analysis_tab() -> None:
     st.subheader(tr("Nuevo análisis"))
     with st.form("analysis_form"):
@@ -215,6 +300,16 @@ def render_analysis_tab() -> None:
                             structured=True,
                         )
                         progress.update(label=tr("Análisis finalizado"), state="complete")
+                    # Snapshot once, when the analysis runs: reruns must not
+                    # append duplicates or diff the analysis against itself.
+                    domain_snapshot = None
+                    if kind == "Dominio":
+                        try:
+                            from osint.domain_snapshots import record_snapshot
+                            domain_snapshot = record_snapshot(normalized_target, result)
+                        except Exception as error:  # noqa: BLE001 - keep result usable
+                            domain_snapshot = {"saved": False, "reason": "error",
+                                               "error": type(error).__name__}
                     st.session_state["analysis_result"] = {
                         "kind": kind,
                         "target": normalized_target,
@@ -222,6 +317,7 @@ def render_analysis_tab() -> None:
                         "result": result,
                         "started_at": started_at.isoformat(timespec="seconds"),
                         "cross_enrichment": prior_mentions,
+                        "domain_snapshot": domain_snapshot,
                         "duration_seconds": round(time.perf_counter() - started_clock, 1),
                     }
                     st.session_state.pop("generated_pdf", None)
@@ -282,6 +378,8 @@ def render_analysis_tab() -> None:
             )
         render_prior_mentions(normalized_target, mentions,
                               language=st.session_state.get("ui_language", "es"))
+        if kind == "Dominio":
+            _render_domain_snapshot(saved.get("domain_snapshot"))
 
         st.dataframe(
             [{tr("Fuente"): source, tr("Estado"): tr(statuses[source])} for source in source_values],
@@ -303,6 +401,9 @@ def render_analysis_tab() -> None:
                 st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
             render_case_handoff(bundle, key="infohunter_analysis", language=st.session_state.get("ui_language", "es"))
             st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-osint.hunter.json", mime="application/json", key="analysis_bundle_download")
+            from osint.stix_export import export_stix
+            st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle), file_name="infohunter-osint.stix.json", mime="application/stix+json", key="analysis_stix_download")
+            st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
 
         report_language = "en"
         if kind == "Dominio":
@@ -614,6 +715,9 @@ def render_public_exposure_tab() -> None:
             st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
         render_case_handoff(bundle, key="infohunter_public_exposure", language=st.session_state.get("ui_language", "es"))
         st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-exposicion.hunter.json", mime="application/json", key="exposure_bundle_download")
+        from osint.stix_export import export_stix
+        st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle), file_name="infohunter-exposicion.stix.json", mime="application/stix+json", key="exposure_stix_download")
+        st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
     metric_cols = st.columns(3)
     metric_cols[0].metric(tr("Avisos oficiales coincidentes"), len(official_items))
     metric_cols[1].metric(tr("Reclamaciones ransomware"), len(ransomware_items))
