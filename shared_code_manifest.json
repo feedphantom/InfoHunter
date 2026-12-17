@@ -4,16 +4,16 @@
   "description": "SHA-256 (CRLF normalised to LF) of code copied across the Hunter suite. canonical_sha256 is the suite-wide copy; local_sha256 is this repository's copy. Enforced by tests/test_shared_code_manifest.py in the existing CI.",
   "files": {
     "hunter_common.py": {
-      "canonical_sha256": "c5fafb34324329ebdb0bfca90a0f11d29f8e68bff654421bea54ad0df4b79b98",
-      "local_sha256": "c5fafb34324329ebdb0bfca90a0f11d29f8e68bff654421bea54ad0df4b79b98",
+      "canonical_sha256": "fc0e2b4b8de878f9a9045ce0f3ff5e96712d635b162456a61e848d8277e07140",
+      "local_sha256": "fc0e2b4b8de878f9a9045ce0f3ff5e96712d635b162456a61e848d8277e07140",
       "status": "canonical",
       "note": ""
     },
     "hunter_bridge.py": {
-      "canonical_sha256": "f189be0af19b7e966cb15a6ee0b673a0c87350c201f175fa4a0ab010ff3648ef",
+      "canonical_sha256": "84f7af571637c0756d626d6269a90ea6ac49dd529974996af800a850dd251286",
       "local_sha256": "84f7af571637c0756d626d6269a90ea6ac49dd529974996af800a850dd251286",
-      "status": "known-divergence",
-      "note": "Superset of the canonical copy: adds prior-mentions helpers (find_prior_mentions/render_prior_mentions and helpers). Reconcile by promoting them to the canonical copy or moving them to an InfoHunter-only module."
+      "status": "canonical",
+      "note": ""
     }
   }
 }

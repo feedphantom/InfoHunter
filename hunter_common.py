@@ -151,7 +151,7 @@ def setup_page(name: str, subtitle: str, icon: str = "🔎") -> None:
     st.sidebar.divider()
     with st.sidebar.expander(t("Aplicaciones de la suite", "Suite applications")):
         for app, port in [("HunterSuite", 8500), ("APTHunter", 8501), ("InfoHunter", 8504), ("WatchHunter", 8510),
-                          ("DetectionHunter", 8511), ("CaseHunter", 8512)]:
+                          ("DetectionHunter", 8511), ("CaseHunter", 8512), ("ReverseHunter", 8513)]:
             if app != name:
                 url = safe_web_url(os.environ.get(f"{app.upper()}_URL", f"http://localhost:{port}"))
                 if url:
