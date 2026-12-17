@@ -8,6 +8,8 @@ been published yet.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - STIX 2.1 export next to every `hunter.bundle/v1` download (analysis,
@@ -34,6 +36,14 @@ been published yet.
   helpers), with `shared_code_manifest.json` back to `canonical`
   for both files. No behaviour change beyond the sidebar entry and
   the newly available bridge helpers.
+
+### Changed
+
+- Dependencies updated through Dependabot's minor-and-patch group,
+  including Streamlit 1.50 to 1.68. Conditional pins in
+  `requirements.txt` keep installs resolvable on Python 3.11 and 3.14
+  (older `contourpy`/`numpy` below 3.12; split `certifi`/`PyYAML` pins
+  below vs. from 3.14).
 
 ## [0.1.0] - baseline (not yet tagged)
 
