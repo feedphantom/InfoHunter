@@ -401,6 +401,9 @@ def render_analysis_tab() -> None:
                 st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
             render_case_handoff(bundle, key="infohunter_analysis", language=st.session_state.get("ui_language", "es"))
             st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-osint.hunter.json", mime="application/json", key="analysis_bundle_download")
+            from osint.stix_export import export_stix
+            st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle), file_name="infohunter-osint.stix.json", mime="application/stix+json", key="analysis_stix_download")
+            st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
 
         report_language = "en"
         if kind == "Dominio":
@@ -712,6 +715,9 @@ def render_public_exposure_tab() -> None:
             st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
         render_case_handoff(bundle, key="infohunter_public_exposure", language=st.session_state.get("ui_language", "es"))
         st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-exposicion.hunter.json", mime="application/json", key="exposure_bundle_download")
+        from osint.stix_export import export_stix
+        st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle), file_name="infohunter-exposicion.stix.json", mime="application/stix+json", key="exposure_stix_download")
+        st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
     metric_cols = st.columns(3)
     metric_cols[0].metric(tr("Avisos oficiales coincidentes"), len(official_items))
     metric_cols[1].metric(tr("Reclamaciones ransomware"), len(ransomware_items))

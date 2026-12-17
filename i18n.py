@@ -22,6 +22,8 @@ TRANSLATIONS = {
     "{names} · caduca {date} · {issuer}": "{names} · expires {date} · {issuer}",
     "Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real del dominio.": "A change reflects what the selected sources returned; verify the context before attributing it to a real domain change.",
     "Descargar hunter.bundle/v1": "Download hunter.bundle/v1",
+    "Descargar STIX 2.1": "Download STIX 2.1",
+    "STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor.": "STIX 2.1 for CTI tools: identity, report, observables and \"unknown\"-type indicators with no claim that they are malicious; every finding stays labeled unverified, with no automatic attribution and no provider keys.",
     "No se pudo actualizar el índice compartido; el resultado sigue disponible.": "The shared index could not be updated; the result remains available.",
     "Documentación": "Documentation",
     "Fuentes públicas sin clave: se consultan al analizar y envían únicamente el dominio o usuario indicado al proveedor.": "Public sources without API keys: queried during analysis, sending only the specified domain or username to the provider.",
