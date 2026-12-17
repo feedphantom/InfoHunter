@@ -1,0 +1,55 @@
+# Dependabot auto-merge: minor/patch only, majors stay manual.
+#
+# pull_request_target is required because workflows triggered by Dependabot
+# on pull_request run with a read-only GITHUB_TOKEN. This workflow runs the
+# version from the base branch and must NEVER check out or execute code from
+# the pull request head.
+#
+# Prerequisites in repository settings (otherwise --auto merges as soon as
+# the PR is mergeable, without waiting for CI):
+#   1. Settings -> General -> Pull Requests -> Allow auto-merge: ON
+#   2. Branch protection on main requiring the Tests checks to pass.
+name: Dependabot auto-merge
+
+on: pull_request_target
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      # update-type is the highest semver change in the PR, so a grouped
+      # PR containing a major update is excluded here and stays manual.
+      - name: Approve minor/patch updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr review --approve "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge for minor/patch updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

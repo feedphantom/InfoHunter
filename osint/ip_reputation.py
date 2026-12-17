@@ -38,8 +38,22 @@ def render_ip_reputation_tab() -> None:
         return
 
     from hunter_common import make_bundle
-    from hunter_bridge import index_bundle, render_case_handoff
+    from hunter_bridge import (
+        find_prior_mentions, index_bundle, render_case_handoff,
+        render_prior_mentions,
+    )
     from hunter_osint import lookup_bundle, render_enrichment
+
+    # Local cross-enrichment before any provider query; this session's own
+    # findings for the IP are excluded so they never warn about themselves.
+    own_ids = {
+        ("InfoHunter", finding["id"])
+        for bundle in st.session_state.get("ip_reputation_results", {}).values()
+        for finding in bundle.get("findings", [])
+        if finding.get("entity_values") == [target]
+    }
+    render_prior_mentions(target, find_prior_mentions(target, exclude=own_ids),
+                          language=st.session_state.get("ui_language", "es"))
 
     def remember_finding(finding):
         # The adapter returns an allowlisted result, never request headers or keys.

@@ -30,6 +30,7 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Search recent news coverage for a term or APT name using the GDELT DOC API.
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
 - Query public IPv4/IPv6 reputation with AbuseIPDB and routing context with RIPEstat from the IP reputation dashboard section.
+- See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
 
 Some providers require API keys. Sources without configured keys report their own status while other sources can continue.
 
@@ -171,6 +172,8 @@ Select these in **Análisis** and run the analysis explicitly. Their documentati
 Completed analyses and matching **Exposición pública** references now offer **Añadir al expediente / Add to case** and a `hunter.bundle/v1` download. The bundle preserves source, observation date, stable IDs and structured evidence. Breach providers export only matching state and numeric counts; credential fields, provider secrets and raw breach previews are excluded. Fallback recent advisories are not exported as search matches. News remains coverage metadata and ransomware entries remain unverified claims. The existing PDF templates retain their previous fields; use the bundle for these new-source results.
 
 Results are indexed in the local HunterSuite exchange, defaulting to the sibling `HunterSuite/data` directory (`HUNTER_SUITE_DIR` overrides it). Choose an existing open CaseHunter case and send explicitly; queued delivery survives app restarts and is imported when CaseHunter is running. The **HunterSuite** sidebar link opens `http://127.0.0.1:8500`, configurable with `HUNTERSUITE_URL`. These links do not launch the other apps. Automated tests isolate exchange data in temporary directories.
+
+When you analyze a domain, email or username, or enter an IP in the IP reputation section, InfoHunter also checks that shared index for prior mentions of the same entity and warns in the dashboard, naming the producing tool, the case (when recorded) and the finding. Matching is exact after normalization (case, defanged forms such as `example[.]com` or `user[at]example.com`, `@handle` markers, trailing dots and IP canonicalization), so lookalikes such as `evil-example.com` do not match `example.com`. The check is read-only and local: it never creates the exchange database, makes no network requests, and silently reports no prior mentions if the index is absent or unreadable. A prior match does not establish identity or attribution; verify the original context in the producing tool.
 
 ## Data and privacy
 
