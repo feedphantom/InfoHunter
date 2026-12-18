@@ -8,6 +8,21 @@ been published yet.
 
 ## [Unreleased]
 
+### Changed
+
+- Migration to the shared `hunter-shared` package (v0.1.1, pinned by
+  full commit SHA in `requirements.txt`, `requirements-lock.txt` and
+  `pyproject.toml`), following the DetectionHunter pilot:
+  `hunter_common.py` and `hunter_bridge.py` are now thin
+  compatibility shims re-exporting from `hunter_shared.common` /
+  `hunter_shared.bridge` / `hunter_shared.ui`, including the suite
+  branding helpers (`setup_page`, brand header/footer, icon/version
+  resolution via this checkout as `base_dir`), so
+  `shared_code_manifest.json` is retired in favour of a pin test.
+  Optional extras (`requirements-osint-tools.txt`,
+  `requirements-pdf.txt`) unchanged. Bundle/index contract unchanged;
+  rollback is reverting this change.
+
 - Suite visual polish: common dark theme, header/footer with version and suite link, and a per-tool SVG icon/favicon (shared crosshair system). README corrected to seven tools with release links; `run.sh` added for macOS/Linux plus `run.ps1` and `requirements-lock.txt` added.
 
 ### Added
