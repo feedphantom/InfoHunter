@@ -21,12 +21,12 @@ import ipaddress
 import json
 import os
 import re
-import ssl
 import sqlite3
+import ssl
+from datetime import UTC, datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
-from datetime import datetime, timezone
 
 from hunter_common import make_bundle, utc_now
 
@@ -38,8 +38,8 @@ PROVIDERS = {
     'abuseipdb': {'name': 'AbuseIPDB', 'docs': 'https://docs.abuseipdb.com/#check-endpoint', 'kind': 'ip'},
     'internetdb': {'name': 'Shodan InternetDB', 'docs': 'https://internetdb.shodan.io/', 'kind': 'ip'},
     'bgpview': {'name': 'BGPView', 'docs': 'https://bgpview.docs.apiary.io/', 'kind': 'ip'},
-    'urlhaus': {'name': 'abuse.ch URLhaus', 'docs': 'https://urlhaus-api.abuse.ch/', 'kind': 'indicator'},
-    'threatfox': {'name': 'abuse.ch ThreatFox', 'docs': 'https://threatfox.abuse.ch/api/', 'kind': 'indicator'},
+    'urlhaus': {'name': 'abuse.ch URLhaus', 'docs': 'https://urlhaus-api.abuse.ch/', 'kind': 'other'},  # CaseHunter entity type; value may be URL/domain/hash
+    'threatfox': {'name': 'abuse.ch ThreatFox', 'docs': 'https://threatfox.abuse.ch/api/', 'kind': 'other'},  # CaseHunter entity type; value may be URL/domain/hash
     'openphish': {'name': 'OpenPhish community feed', 'docs': 'https://openphish.com/', 'kind': 'url'},
 }
 OPENPHISH_FEED_URL = 'https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt'
@@ -704,7 +704,7 @@ def render_enrichment(values, *, key: str, language: str = 'es', store=None, cas
                 reports.metric(tr('Reportes', 'Reports'), context['totalReports'])
                 reported = context.get('lastReportedAt')
                 if reported:
-                    reported_at = datetime.fromisoformat(reported.replace('Z', '+00:00')).astimezone(timezone.utc)
+                    reported_at = datetime.fromisoformat(reported.replace('Z', '+00:00')).astimezone(UTC)
                     last.metric(tr('Último reporte', 'Last report'), reported_at.strftime(tr('%d/%m/%Y', '%Y-%m-%d')))
                     last.caption(reported_at.strftime('%H:%M UTC'))
                 else:

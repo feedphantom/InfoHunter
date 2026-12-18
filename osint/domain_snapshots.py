@@ -20,7 +20,7 @@ import json
 import os
 import re
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA = "infohunter.domain-snapshot/v1"
@@ -77,12 +77,12 @@ def _parse_datetime(value):
     else:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _iso(value) -> str:
-    parsed = _parse_datetime(value) or datetime.now(timezone.utc)
+    parsed = _parse_datetime(value) or datetime.now(UTC)
     return parsed.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 

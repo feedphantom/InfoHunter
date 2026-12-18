@@ -1,6 +1,12 @@
+import importlib.util as _ilu
+import unittest as _unittest
+
+if _ilu.find_spec("reportlab") is None:  # optional extra [pdf]
+    raise _unittest.SkipTest("reportlab not installed (optional extra [pdf])")
 import unittest
 
 from reportlab.pdfbase.pdfmetrics import stringWidth
+
 from osint.report_generator import _fit_pdf_line
 
 

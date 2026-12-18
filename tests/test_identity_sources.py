@@ -4,8 +4,14 @@ import json
 import unittest
 
 from osint.identity_sources import (
-    disposable_domain, email_dns, github_email_search, gitlab_profile,
-    gravatar_profile, keybase_profile, openpgp_key, whatsmyname_profiles,
+    disposable_domain,
+    email_dns,
+    github_email_search,
+    gitlab_profile,
+    gravatar_profile,
+    keybase_profile,
+    openpgp_key,
+    whatsmyname_profiles,
 )
 
 EMAIL = "persona@example.com"

@@ -1,15 +1,16 @@
 """IP section tests use synthetic API values and a stubbed external adapter."""
-from contextlib import ExitStack
 import os
 import sys
-from pathlib import Path
 import tempfile
-from types import ModuleType
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock, patch
 
 from dotenv import dotenv_values
 from streamlit.testing.v1 import AppTest
+
 from hunter_common import make_bundle
 from osint.config import save_api_keys
 from osint.ip_reputation import public_ip
@@ -137,7 +138,7 @@ class IPReputationTests(unittest.TestCase):
         app.query_params.update({"section": "ip-reputation", "ip": "http://127.0.0.1", "lang": "en", "keep": "fixture"})
         app.run()
         self.assertFalse(app.exception)
-        self.assertTrue(any("valid IPv4 or IPv6" in item.value for item in app.error))
+        self.assertTrue(any("valid IPv4 or IPv6" in item.value for item in app.markdown))
         self.assertEqual(app.text_input(key="ip_reputation_target").value, "")
         self.assertEqual(set(app.query_params), {"keep"})
         self.adapter.render_enrichment.assert_not_called()

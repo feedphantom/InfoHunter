@@ -1,0 +1,83 @@
+# InfoHunter is a local-first Streamlit application, not a library: this file
+# declares the direct dependencies, the optional extras and the quality
+# tooling (ruff + coverage). `requirements.txt` mirrors the core direct
+# dependencies for the suite installer and the launchers; it is NOT a
+# transitive freeze. Optional extras are mirrored in
+# `requirements-<extra>.txt` files when they exist.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "infohunter"
+dynamic = ["version"]
+description = "On-demand OSINT for domains, emails and usernames (Hunter suite)"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit==1.68.0",
+    "requests==2.34.2",
+    "truststore==0.10.5",
+    "python-dotenv==1.2.4",
+    "filelock==3.20.0",
+    "PyYAML==6.0.4; python_version < '3.14'",
+    "PyYAML==6.0.3; python_version >= '3.14'",
+    "dnspython==2.9.2",
+    "python-whois==0.9.6",
+]
+
+[project.optional-dependencies]
+osint-tools = [
+    "Sublist3r==1.0",
+    "pyhunter==1.7",
+    "shodan==1.31.0",
+    "intelx==0.8.1",
+    "sherlock-project==0.16.2",
+    "maigret==0.6.7",
+    "theHarvester @ git+https://github.com/laramies/theHarvester.git@dcd906d3270ef9125753053c91177785b6c065a2 ; python_version >= '3.14'",
+]
+pdf = [
+    "reportlab==4.4.4",
+]
+dev = [
+    "ruff==0.17.8",
+    "coverage==7.18.0",
+]
+
+[tool.setuptools]
+py-modules = []
+
+[tool.setuptools.dynamic]
+version = {file = ["VERSION"]}
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# F: pyflakes (unused imports, undefined names), I: import order,
+# UP: pyupgrade, B: bugbear. E501 is deliberately not selected yet: the
+# ES/EN UI strings are long single lines and reflowing them is a separate,
+# mechanical change. `ruff format` is configured below but not enforced
+# in CI yet for the same reason; new files should be formatted.
+select = ["F", "I", "UP", "B"]
+ignore = [
+    # Immutable value objects (reportlab HexColor) as parameter defaults.
+    "B008",
+    # `parsed.port` is read on purpose to validate the port without I/O.
+    "B018",
+]
+
+[tool.ruff.format]
+quote-style = "preserve"
+line-ending = "lf"
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "*/tests/*", "examples/*", "contract/*"]
+
+[tool.coverage.report]
+# Ratchet: set a few points below the measured baseline on 2026-12-18 so
+# the gate catches regressions without flaking across OS/Python matrix
+# cells. Raise it when coverage improves; do not lower it to go green.
+fail_under = 60
+show_missing = true
