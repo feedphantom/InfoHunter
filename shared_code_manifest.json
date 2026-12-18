@@ -4,14 +4,14 @@
   "description": "SHA-256 (CRLF normalised to LF) of code copied across the Hunter suite. canonical_sha256 is the suite-wide copy; local_sha256 is this repository's copy. Enforced by tests/test_shared_code_manifest.py in the existing CI.",
   "files": {
     "hunter_common.py": {
-      "canonical_sha256": "8067c13847bb5640f801818d1fd924b542bd98f9128e89b4f7097a541143a803",
-      "local_sha256": "8067c13847bb5640f801818d1fd924b542bd98f9128e89b4f7097a541143a803",
+      "canonical_sha256": "66bd3401629c04b7666e861bd8c92ebd31e77e0752db79bd0f3c9b48c600d3a3",
+      "local_sha256": "66bd3401629c04b7666e861bd8c92ebd31e77e0752db79bd0f3c9b48c600d3a3",
       "status": "canonical",
       "note": ""
     },
     "hunter_bridge.py": {
-      "canonical_sha256": "84f7af571637c0756d626d6269a90ea6ac49dd529974996af800a850dd251286",
-      "local_sha256": "84f7af571637c0756d626d6269a90ea6ac49dd529974996af800a850dd251286",
+      "canonical_sha256": "fbdb0f9cc5a42e48665ed911cf9b5cadc4903525c41c7357ccfde4b7be0d8fdd",
+      "local_sha256": "fbdb0f9cc5a42e48665ed911cf9b5cadc4903525c41c7357ccfde4b7be0d8fdd",
       "status": "canonical",
       "note": ""
     }

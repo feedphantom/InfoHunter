@@ -18,7 +18,7 @@ _PROVIDER_URLS = {
     "hunter": "https://hunter.io", "theharvester": "https://github.com/laramies/theHarvester",
     "wayback": "https://web.archive.org", "shodan": "https://www.shodan.io",
     "virustotal": "https://www.virustotal.com", "hibp": "https://haveibeenpwned.com",
-    "breachdirectory": "https://breachdirectory.org", "holehe": "https://github.com/megadose/holehe",
+    "breachdirectory": "https://breachdirectory.org",
     "intelx": "https://intelx.io", "sherlock_profiles": "https://github.com/sherlock-project/sherlock",
     "maigret_profiles": "https://github.com/soxoj/maigret",
     "gitlab_profile": "https://gitlab.com", "keybase_profile": "https://keybase.io",
@@ -84,7 +84,7 @@ def analysis_bundle(kind: str, target: str, results: dict, observed_at: str | No
             "event_at": "", "entity_values": [target], "severity": "info", "kind": "osint-reference",
             "evidence": {"search_type": kind, "state": result.state.value, "data": evidence},
         })
-    entities = [{"type": {"Dominio": "domain", "Email": "email", "Usuario": "username"}.get(kind, "indicator"), "value": target, "label": target}] if findings else []
+    entities = [{"type": {"Dominio": "domain", "Email": "email", "Usuario": "username"}.get(kind, "other"), "value": target, "label": target}] if findings else []
     bundle = make_bundle("InfoHunter", findings, entities=entities)
     bundle.update(bundle_metadata(normalize_tlp(tlp)))
     return bundle
