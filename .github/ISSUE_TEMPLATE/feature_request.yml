@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose an improvement that fits the local-first, no-auto-attribution design
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hunter tools are local-first, keep the analyst in control and do
+        not attribute automatically. Proposals that need accounts,
+        telemetry or silent network calls are unlikely to fit; opt-in,
+        documented source queries can.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What analyst task is hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Include limits and what data, if anything, would leave the machine
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

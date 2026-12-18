@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security reports
+    url: https://github.com/feedphantom/InfoHunter/blob/main/SECURITY.md
+    about: Report vulnerabilities privately first — see the security policy.
+  - name: Hunter suite overview
+    url: https://github.com/feedphantom/HunterSuite
+    about: How the seven tools fit together, demo and pinned versions.

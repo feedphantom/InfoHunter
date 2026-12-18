@@ -731,6 +731,64 @@ def render_reports_tab() -> None:
                     st.error(tr("No se pudo eliminar el informe ({error}).").format(error=type(error).__name__))
 
 
+def render_cti_import_tab() -> None:
+    """Preview a third-party STIX 2.1 / MISP file as an unverified bundle."""
+    st.subheader(tr("Importar STIX 2.1 / MISP"))
+    st.caption(tr("Lee un bundle STIX 2.1 o un evento MISP de terceros en local (máximo 10 MB) y lo convierte a hunter.bundle/v1 para revisarlo o enviarlo a un expediente de CaseHunter. Todo entra sin verificar y con confianza sin valorar, diga lo que diga el archivo: la confianza STIX y los to_ids/distribución MISP solo quedan como procedencia. Se redactan rutas locales y valores con pinta de credencial; no se descargan URLs, no se importan adjuntos MISP y ningún nombre de actor o malware se convierte en atribución."))
+    upload = st.file_uploader(
+        tr("Archivo STIX 2.1 o MISP (JSON) · máximo 10 MB"),
+        type=["json"], key="cti_import_upload")
+    if upload is None:
+        return
+    raw = upload.getvalue()
+    if len(raw) > 10 * 1024 * 1024:
+        st.error(tr("El archivo supera 10 MB."))
+        return
+    from osint.cti_import import parse_cti_import
+    try:
+        imported = parse_cti_import(raw, upload.name)
+    except ValueError as error:
+        st.error(str(error))
+        return
+    bundle, stats = imported["bundle"], imported["stats"]
+    st.caption(tr("Formato detectado: {format} · {objects} objetos/atributos · {findings} hallazgos · {entities} entidades · {redactions} redacciones").format(
+        format=imported["format"], objects=stats["objects"],
+        findings=stats["findings"], entities=stats["entities"],
+        redactions=stats["redactions"]))
+    if stats["skipped"]:
+        st.caption(tr("Omitidos: {skipped}").format(skipped=stats["skipped"]))
+    for warning in imported["warnings"]:
+        st.warning(warning)
+    if bundle.get("entities"):
+        st.dataframe(
+            [{tr("Tipo"): entity["type"], tr("Valor"): entity["value"],
+              tr("Etiqueta / procedencia"): entity.get("label", "")}
+             for entity in bundle["entities"][:200]],
+            hide_index=True, width="stretch")
+    if bundle.get("findings"):
+        st.dataframe(
+            [{tr("Título"): finding["title"], tr("Fuente"): finding["source"],
+              tr("Observado"): finding["observed_at"],
+              tr("Entidades"): "; ".join(finding["entity_values"][:5])}
+             for finding in bundle["findings"][:200]],
+            hide_index=True, width="stretch")
+    st.warning(tr("Previsualización sin verificar: revisa la procedencia de cada hallazgo antes de enviarlo a un expediente o actuar sobre un indicador."))
+    from hunter_bridge import index_bundle, render_case_handoff
+    if bundle.get("findings"):
+        try:
+            index_bundle(bundle)
+        except (OSError, ValueError, sqlite3.Error):
+            st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
+        render_case_handoff(bundle, key="infohunter_cti_import",
+                            language=st.session_state.get("ui_language", "es"))
+    st.download_button(
+        tr("Descargar hunter.bundle/v1"),
+        json.dumps(bundle, ensure_ascii=False, indent=2),
+        file_name="infohunter-cti-import.hunter.json",
+        mime="application/json", key="cti_import_bundle_download")
+
+
+
 def render_news_tab() -> None:
     st.subheader(tr("Noticias y cobertura reciente"))
     st.caption(tr("Busca menciones recientes en medios públicos indexados por GDELT."))

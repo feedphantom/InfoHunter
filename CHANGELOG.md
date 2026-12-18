@@ -12,6 +12,14 @@ been published yet.
 
 ### Added
 
+- **📥 Importar CTI / Import CTI** section: preview a third-party STIX 2.1
+  bundle or MISP event (10 MiB / 5,000-object caps) as an unverified
+  `hunter.bundle/v1` bundle with provenance, redaction/skip reporting and
+  the usual CaseHunter handoff; declared confidence/`to_ids` are never
+  adopted and MISP attachment payloads are never imported.
+- `CONTRIBUTING.md`, `SECURITY.md` (private reporting via GitHub's Security
+  tab, synthetic reproducers only) and issue/PR templates.
+
 - Local, deletable query history and comparison for domain, email,
   username and IP analyses (**Historial / History** view, ES/EN):
   bounded per-source facts (no secret-shaped keys, errors as state),
