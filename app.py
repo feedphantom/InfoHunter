@@ -10,6 +10,7 @@ from dashboard import (
     render_analysis_tab,
     render_configuration_tab,
     render_reports_tab,
+    render_cti_import_tab,
     render_news_tab,
     render_public_exposure_tab,
     render_victim_map_tab,
@@ -114,6 +115,7 @@ view_labels = {
     "🛡️ Reputación IP": "🛡️ Reputación IP",
     "🔐 Configuración": "🔐 Configuración",
     "📄 Informes": "📄 Informes",
+    "📥 Importar CTI": "📥 Importar CTI",
     "📰 Noticias": "📰 Noticias",
     "🌐 Exposición pública": "🌐 Exposición pública",
     "🗺️ Mapa de víctimas": "🗺️ Mapa de víctimas",
@@ -192,6 +194,8 @@ elif active_view == "🔐 Configuración":
     render_configuration_tab()
 elif active_view == "📄 Informes":
     render_reports_tab()
+elif active_view == "📥 Importar CTI":
+    render_cti_import_tab()
 elif active_view == "📰 Noticias":
     render_news_tab()
 elif active_view == "🗺️ Mapa de víctimas":

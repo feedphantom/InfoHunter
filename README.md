@@ -32,7 +32,7 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Query public IPv4/IPv6 reputation with AbuseIPDB, routing context with RIPEstat and BGPView, and observed ports/CPEs/vulnerabilities with Shodan InternetDB from the IP reputation dashboard section.
 - Check a URL, domain or hash against abuse.ch URLhaus and ThreatFox, and match a URL locally against the OpenPhish community feed, from the same dashboard section.
 - See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
-- Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)).
+- Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)), and preview third-party STIX 2.1/MISP files as unverified bundles for case handoff (see [STIX 2.1 and MISP import](#stix-21-and-misp-import)).
 - Keep a bounded local snapshot after each domain analysis and see what changed since the previous one: new or vanished subdomains, changed DNS records, and new, expired or vanished crt.sh certificates.
 
 Some providers require API keys. Sources without configured keys report their own status while other sources can continue.
@@ -233,9 +233,26 @@ Limits, deliberately:
   carry no `hashes`, because InfoHunter does not fetch the referenced
   content for the export.
 - **No marking is applied.** The bundle carries no TLP or other
-  `marking-definition`; review it before sharing, as with every export. It
-  is a one-way export: InfoHunter does not import STIX, and the PDF reports
-  are unchanged.
+  `marking-definition`; review it before sharing, as with every export.
+
+## STIX 2.1 and MISP import
+
+**📥 Importar CTI / Import CTI** reads a third-party STIX 2.1 bundle or
+MISP event export locally (maximum 10 MiB, 5,000 objects/attributes) and
+previews it as a `hunter.bundle/v1` bundle: entities and findings tables,
+redaction/skip counts and warnings, then the usual case handoff to
+CaseHunter or a bundle download. InfoHunter stores nothing from the file
+beyond the shared search index entry the handoff creates.
+
+Trust is not imported: **everything is unverified with unassessed
+confidence**, whatever the file claims — STIX `confidence`/labels and MISP
+`to_ids`/distribution/published state are kept only as source-declared
+provenance, and actor/malware names stay source labels, never attribution.
+Local paths and credential-looking values are redacted, URLs with embedded
+credentials are dropped and never downloaded, unknown/custom properties
+are not copied, revoked/deleted records are skipped, and MISP attachment
+payloads are never imported. Review provenance before sending anything to
+a case or acting on an indicator.
 
 ## Domain snapshots and diff
 
@@ -252,6 +269,8 @@ InfoHunter sends search terms to the providers and tools selected by each analyz
 ## Contributing
 
 Pull requests and bug reports are welcome. For a new source integration, add its selection entry to the dashboard and analyzer, document its external tool or API key requirements, report progress and isolated failures, and test its structured output without network access.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full ground rules (local-first, no automatic attribution, synthetic data only, ES/EN strings) and PR checklist. Security reports follow [SECURITY.md](SECURITY.md): private first, synthetic reproducers only.
 
 ## License
 
