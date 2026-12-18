@@ -82,8 +82,11 @@ _LOCAL_PATHS = (
 )
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _STIX_ID = re.compile(r"^[a-z][a-z0-9-]*--[0-9a-fA-F-]{36}$")
+# Linear-time shape (no overlapping alternations): CodeQL flagged the
+# naive version for exponential backtracking on hostile patterns.
 _PATTERN_TERM = re.compile(
-    r"([a-z][a-z0-9-]*):([a-z0-9_.-]+(?:\.'[^']+')?)\s*=\s*'((?:\\.|[^'])*)'")
+    r"([a-z][a-z0-9-]*):([a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)?"
+    r"(?:\.'[^']+')?)\s*=\s*'([^'\\]*(?:\\.[^'\\]*)*)'")
 
 
 class CtiImportError(ValueError):
