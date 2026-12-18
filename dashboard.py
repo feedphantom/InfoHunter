@@ -308,6 +308,17 @@ def render_analysis_tab() -> None:
                         progress.update(label=tr("Análisis finalizado"), state="complete")
                     # Snapshot once, when the analysis runs: reruns must not
                     # append duplicates or diff the analysis against itself.
+                    # Local, deletable query history for every kind
+                    # (domain snapshots below stay the detailed view).
+                    query_history = None
+                    try:
+                        from osint.query_history import record_query
+                        query_history = record_query(
+                            kind, normalized_target, result,
+                            selected_sources=list(selected_sources))
+                    except Exception as error:  # noqa: BLE001
+                        query_history = {"saved": False, "reason": "error",
+                                         "error": type(error).__name__}
                     domain_snapshot = None
                     if kind == "Dominio":
                         try:
@@ -324,6 +335,7 @@ def render_analysis_tab() -> None:
                         "started_at": started_at.isoformat(timespec="seconds"),
                         "cross_enrichment": prior_mentions,
                         "domain_snapshot": domain_snapshot,
+                        "query_history": query_history,
                         "duration_seconds": round(time.perf_counter() - started_clock, 1),
                     }
                     st.session_state.pop("generated_pdf", None)
@@ -390,6 +402,7 @@ def render_analysis_tab() -> None:
                               language=st.session_state.get("ui_language", "es"))
         if kind == "Dominio":
             _render_domain_snapshot(saved.get("domain_snapshot"))
+        _render_query_history_summary(saved.get("query_history"))
 
         st.dataframe(
             [{tr("Fuente"): source, tr("Estado"): tr(statuses[source])} for source in source_values],
@@ -460,6 +473,133 @@ def render_analysis_tab() -> None:
         st.info(tr("El resultado anterior corresponde a {kind} y a {target}, o a otra selección de fuentes. Pulsa «Analizar» para actualizarlo.").format(kind=tr(saved["kind"]), target=saved["target"]))
     else:
         st.info(tr("Los resultados aparecerán aquí después de ejecutar un análisis."))
+
+
+def _render_query_history_summary(history_info) -> None:
+    if not isinstance(history_info, dict):
+        return
+    if not history_info.get("saved"):
+        if history_info.get("reason") == "disabled":
+            st.caption(tr("El historial local de consultas está desactivado (INFOHUNTER_QUERY_HISTORY=0)."))
+        elif history_info.get("reason") == "error":
+            st.warning(tr("No se pudo guardar la consulta en el historial local; el resultado sigue disponible."))
+        return
+    diff = history_info.get("diff")
+    if not diff:
+        st.caption(tr("Consulta guardada en el historial local. El próximo análisis del mismo indicador mostrará los cambios; puedes borrarla en Historial."))
+        return
+    if not diff.get("has_changes"):
+        st.caption(tr("Sin cambios frente a la consulta anterior del historial local ({date}).").format(date=diff.get("previous_at") or ""))
+        return
+    added = sum(len(v["added"]) for v in diff["per_source"].values())
+    removed = sum(len(v["removed"]) for v in diff["per_source"].values())
+    st.info(tr("Cambios frente a la consulta anterior ({date}): {added} dato(s) nuevos y {removed} que ya no aparecen. Detalle y borrado en Historial.").format(
+        date=diff.get("previous_at") or "", added=added, removed=removed))
+
+
+def render_history_tab() -> None:
+    """Recent local queries: compare two entries, delete entries/history."""
+    st.subheader(tr("Historial local de consultas"))
+    st.caption(tr(
+        "Consultas recientes de dominio, correo, usuario e IP guardadas "
+        "solo en este equipo (hechos acotados por fuente, sin claves). "
+        "Puedes comparar dos análisis del mismo indicador y borrar una "
+        "consulta, un indicador o todo el historial. Un cambio refleja lo "
+        "que devolvieron las fuentes seleccionadas; una coincidencia de "
+        "usuario o correo no prueba identidad."))
+    from osint.query_history import (
+        clear_history, compare_entries, delete_entry, delete_indicator,
+        list_entries,
+    )
+    try:
+        entries = list_entries(limit=200)
+    except Exception as error:  # noqa: BLE001
+        st.warning(tr("No se pudo leer el historial local ({error}).").format(error=type(error).__name__))
+        return
+    if not entries:
+        st.info(tr("Todavía no hay consultas en el historial local."))
+        return
+    kind_labels = {"domain": tr("Dominio"), "email": tr("Email"),
+                   "username": tr("Usuario"), "ip": "IP"}
+    st.dataframe(
+        [{tr("Fecha"): entry.get("observed_at", ""),
+          tr("Tipo"): kind_labels.get(entry.get("kind"), entry.get("kind")),
+          tr("Indicador"): entry.get("target", ""),
+          tr("Fuentes"): ", ".join(sorted((entry.get("sources") or {}).keys())),
+          tr("Datos"): entry.get("fact_count", 0)}
+         for entry in entries],
+        hide_index=True, width="stretch")
+    by_id = {entry["id"]: entry for entry in entries}
+
+    def entry_label(entry_id):
+        entry = by_id[entry_id]
+        return (f"{entry.get('observed_at', '')} · "
+                f"{kind_labels.get(entry.get('kind'), entry.get('kind'))} · "
+                f"{entry.get('target', '')}")
+
+    st.markdown(f"#### {tr('Comparar dos consultas')}")
+    indicators = {}
+    for entry in entries:
+        indicators.setdefault((entry.get("kind"), entry.get("target")),
+                              []).append(entry)
+    comparable = {key: value for key, value in indicators.items()
+                  if len(value) >= 2}
+    if not comparable:
+        st.caption(tr("Analiza dos veces el mismo indicador para poder comparar."))
+    else:
+        choice = st.selectbox(
+            tr("Indicador"), list(comparable),
+            format_func=lambda key: f"{kind_labels.get(key[0], key[0])} · {key[1]}",
+            key="history_indicator")
+        options = [entry["id"] for entry in comparable[choice]]
+        col_a, col_b = st.columns(2)
+        first = col_a.selectbox(tr("Consulta anterior"), options,
+                                index=min(1, len(options) - 1),
+                                format_func=entry_label,
+                                key="history_first")
+        second = col_b.selectbox(tr("Consulta posterior"), options,
+                                 index=0, format_func=entry_label,
+                                 key="history_second")
+        if first == second:
+            st.caption(tr("Elige dos consultas distintas."))
+        else:
+            older, newer = sorted(
+                (by_id[first], by_id[second]),
+                key=lambda entry: entry.get("observed_at", ""))
+            diff = compare_entries(older, newer)
+            if diff["source_sets_differ"]:
+                st.warning(tr("Las fuentes seleccionadas difieren entre consultas; parte del cambio puede deberse a la selección. Las fuentes presentes en una sola consulta no se comparan."))
+            if not diff["has_changes"]:
+                st.success(tr("Sin cambios en las fuentes comparables."))
+            for source, changes in diff["per_source"].items():
+                with st.expander(source):
+                    if changes["added"]:
+                        st.markdown(tr("Nuevos ({count}):").format(count=len(changes["added"])))
+                        st.markdown("\n".join(_snapshot_lines(changes["added"])))
+                    if changes["removed"]:
+                        st.markdown(tr("Ya no aparecen ({count}):").format(count=len(changes["removed"])))
+                        st.markdown("\n".join(_snapshot_lines(changes["removed"])))
+            st.caption(tr("Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real."))
+    st.markdown(f"#### {tr('Borrar historial')}")
+    selected = st.selectbox(tr("Consulta"), list(by_id),
+                            format_func=entry_label, key="history_delete")
+    col_a, col_b, col_c = st.columns(3)
+    if col_a.button(tr("Borrar esta consulta"), key="history_delete_one"):
+        if delete_entry(selected):
+            st.success(tr("Consulta borrada del historial local."))
+            st.rerun()
+    entry = by_id[selected]
+    if col_b.button(tr("Borrar este indicador"), key="history_delete_indicator"):
+        if delete_indicator(entry.get("kind"), entry.get("target")):
+            st.success(tr("Historial del indicador borrado."))
+            st.rerun()
+    confirm = st.checkbox(tr("Confirmo borrar todo el historial local"),
+                          key="history_clear_confirm")
+    if col_c.button(tr("Borrar todo"), key="history_clear",
+                    disabled=not confirm):
+        removed = clear_history()
+        st.success(tr("Historial local borrado ({count} archivo(s)).").format(count=removed))
+        st.rerun()
 
 
 def render_configuration_tab() -> None:
