@@ -23,6 +23,8 @@ dependencies = [
     "PyYAML==6.0.3; python_version >= '3.14'",
     "dnspython==2.9.2",
     "python-whois==0.9.6",
+    # hunter-shared v0.1.1, pinned by full commit SHA (see requirements.txt)
+    "hunter-shared @ git+https://github.com/feedphantom/hunter-shared.git@62ebe1f09471c4fc8911aa2d5ef6e0464d0f6cd8",
 ]
 
 [project.optional-dependencies]
