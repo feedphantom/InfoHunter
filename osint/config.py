@@ -16,6 +16,7 @@ API_KEYS = {
     "VT_API_KEY": "VirusTotal",
     "HUNTER_API_KEY": "Hunter.io",
     "ABUSEIPDB_API_KEY": "AbuseIPDB",
+    "ABUSECH_AUTH_KEY": "abuse.ch (URLhaus/ThreatFox)",
 }
 
 
