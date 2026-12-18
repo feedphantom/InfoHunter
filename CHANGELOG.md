@@ -8,6 +8,8 @@ been published yet.
 
 ## [Unreleased]
 
+- Suite visual polish: common dark theme, header/footer with version and suite link, and a per-tool SVG icon/favicon (shared crosshair system). README corrected to seven tools with release links; `run.sh` added for macOS/Linux plus `run.ps1` and `requirements-lock.txt` added.
+
 ### Added
 
 - Keyless email/username sources in **Análisis**: GitLab and Keybase public
