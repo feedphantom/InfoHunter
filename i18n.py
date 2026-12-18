@@ -4,6 +4,7 @@ import streamlit as st
 
 
 TRANSLATIONS = {
+    'Sin clave: GitHub/GitLab/Keybase reciben el username; Gravatar solo el hash MD5 del correo (nunca en claro); keys.openpgp.org y la búsqueda de GitHub reciben el correo; los dominios desechables se comparan en local contra una lista descargada y MX/SPF/DMARC solo envía el dominio. WhatsMyName (no seleccionado por defecto) envía el username como página de perfil a hasta 150 sitios del dataset público, con concurrencia acotada; no registra cuentas ni dispara recuperaciones. Un username coincidente no prueba identidad.': 'No key needed: GitHub/GitLab/Keybase receive the username; Gravatar only the email MD5 hash (never in clear); keys.openpgp.org and GitHub search receive the email; disposable domains are matched locally against a downloaded list and MX/SPF/DMARC sends only the domain. WhatsMyName (not selected by default) sends the username as a profile-page request to up to 150 sites from the public dataset, with bounded concurrency; it never registers accounts or triggers recoveries. A matching handle does not prove identity.',
     "Cambios desde el último análisis": "Changes since the last analysis",
     "Los snapshots locales de dominio están desactivados (INFOHUNTER_DOMAIN_SNAPSHOTS=0).": "Local domain snapshots are disabled (INFOHUNTER_DOMAIN_SNAPSHOTS=0).",
     "No se guardó snapshot: este análisis no produjo subdominios, DNS ni certificados comparables.": "No snapshot was saved: this analysis produced no comparable subdomains, DNS or certificates.",
@@ -26,7 +27,7 @@ TRANSLATIONS = {
     "STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor.": "STIX 2.1 for CTI tools: identity, report, observables and \"unknown\"-type indicators with no claim that they are malicious; every finding stays labeled unverified, with no automatic attribution and no provider keys.",
     "No se pudo actualizar el índice compartido; el resultado sigue disponible.": "The shared index could not be updated; the result remains available.",
     "Documentación": "Documentation",
-    "Fuentes públicas sin clave: se consultan al analizar y envían únicamente el dominio o usuario indicado al proveedor.": "Public sources without API keys: queried during analysis, sending only the specified domain or username to the provider.",
+    "Fuentes públicas sin clave: se consultan al analizar; cada una recibe solo el dato indicado en Análisis (dominio, username, correo o su hash, según la fuente).": "Public sources without API keys: queried during analysis; each receives only the datum stated in Analysis (domain, username, email or its hash, per source).",
     "Análisis OSINT local para dominios, emails y nombres de usuario.": "Local OSINT analysis for domains, emails, and usernames.",
     "Navegación": "Navigation",
     "Sección": "Section",

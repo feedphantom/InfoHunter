@@ -20,6 +20,12 @@ _PROVIDER_URLS = {
     "breachdirectory": "https://breachdirectory.org", "holehe": "https://github.com/megadose/holehe",
     "intelx": "https://intelx.io", "sherlock_profiles": "https://github.com/sherlock-project/sherlock",
     "maigret_profiles": "https://github.com/soxoj/maigret",
+    "gitlab_profile": "https://gitlab.com", "keybase_profile": "https://keybase.io",
+    "whatsmyname_profiles": "https://whatsmyname.app",
+    "gravatar_profile": "https://gravatar.com", "openpgp_key": "https://keys.openpgp.org",
+    "github_email": "https://github.com/search",
+    "disposable_domain": "https://github.com/disposable-email-domains/disposable-email-domains",
+    "email_dns": "https://dns.google/resolve",
 }
 
 

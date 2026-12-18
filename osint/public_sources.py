@@ -17,6 +17,14 @@ MAX_RESPONSE_BYTES = 256_000
 PUBLIC_SOURCE_CATALOG = {
     "google_doh": {"name": "Google Public DNS · HTTPS", "target": "Dominio", "documentation": "https://developers.google.com/speed/public-dns/docs/doh/json", "api_key": False},
     "github_profile": {"name": "GitHub · Public profile", "target": "Usuario", "documentation": "https://docs.github.com/en/rest/users/users#get-a-user", "api_key": False},
+    "gitlab_profile": {"name": "GitLab · Public profile", "target": "Usuario", "documentation": "https://docs.gitlab.com/api/users/", "api_key": False},
+    "keybase_profile": {"name": "Keybase · Public proofs", "target": "Usuario", "documentation": "https://keybase.io/docs/api/1.0", "api_key": False},
+    "whatsmyname_profiles": {"name": "WhatsMyName · Bounded site check", "target": "Usuario", "documentation": "https://whatsmyname.app/", "api_key": False},
+    "gravatar_profile": {"name": "Gravatar · By email hash", "target": "Email", "documentation": "https://docs.gravatar.com/api/profiles/", "api_key": False},
+    "openpgp_key": {"name": "keys.openpgp.org · Published key", "target": "Email", "documentation": "https://keys.openpgp.org/about/api", "api_key": False},
+    "github_email": {"name": "GitHub · Public email search", "target": "Email", "documentation": "https://docs.github.com/en/rest/search/search#search-users", "api_key": False},
+    "disposable_domain": {"name": "Disposable domains · Local list", "target": "Email", "documentation": "https://github.com/disposable-email-domains/disposable-email-domains", "api_key": False},
+    "email_dns": {"name": "Email DNS · MX/SPF/DMARC", "target": "Email", "documentation": "https://developers.google.com/speed/public-dns/docs/doh/json", "api_key": False},
 }
 
 
