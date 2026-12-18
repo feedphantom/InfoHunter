@@ -36,7 +36,7 @@ osint-tools = [
     "theHarvester @ git+https://github.com/laramies/theHarvester.git@dcd906d3270ef9125753053c91177785b6c065a2 ; python_version >= '3.14'",
 ]
 pdf = [
-    "reportlab==4.4.4",
+    "reportlab==5.1.3",
 ]
 dev = [
     "ruff==0.17.8",
