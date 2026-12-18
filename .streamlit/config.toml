@@ -7,7 +7,23 @@ gatherUsageStats = false
 
 [theme]
 base = "dark"
-primaryColor = "#ff4b62"
+primaryColor = "#d92b47"
 backgroundColor = "#0e1117"
 secondaryBackgroundColor = "#25262f"
 textColor = "#f5f7fb"
+
+[theme.light]
+primaryColor = "#d92b47"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef1f6"
+textColor = "#172033"
+linkColor = "#b3122f"
+borderColor = "#8a94a6"
+
+[theme.dark]
+primaryColor = "#d92b47"
+backgroundColor = "#0e1117"
+secondaryBackgroundColor = "#25262f"
+textColor = "#f5f7fb"
+linkColor = "#ff7584"
+borderColor = "#4b5568"

@@ -1,0 +1,39 @@
+name: Bug report
+description: Something behaves incorrectly (synthetic data only, please)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use **synthetic data only** (`example.test`, TEST-NET IPs,
+        invented names). Never attach real case data, credentials,
+        samples, logs from real hosts or live indicators.
+        For security issues, see SECURITY.md instead of filing here.
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: Release version (VERSION file) or commit SHA, OS and Python version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps, with synthetic input
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the error text if any (redact paths/secrets first)
+    validations:
+      required: true

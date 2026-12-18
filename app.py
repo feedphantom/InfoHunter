@@ -10,6 +10,8 @@ from dashboard import (
     SOURCE_OPTIONS,
     render_analysis_tab,
     render_configuration_tab,
+    render_cti_import_tab,
+    render_history_tab,
     render_news_tab,
     render_public_exposure_tab,
     render_reports_tab,
@@ -18,6 +20,7 @@ from dashboard import (
 from hunter_common import brand_css, brand_icon_path, render_brand_footer, render_brand_header
 from i18n import translate as tr
 from osint.ip_reputation import public_ip, render_ip_reputation_tab
+from ui_states import error_state, render_ui_preferences
 
 load_dotenv(find_dotenv())
 
@@ -82,6 +85,7 @@ st.sidebar.selectbox(
     format_func=lambda value: "Español" if value == "es" else "English",
     key="ui_language",
 )
+render_ui_preferences()
 if _icon:
     st.sidebar.image(str(_icon), width=56)
 st.sidebar.title("InfoHunter")
@@ -91,8 +95,10 @@ st.sidebar.markdown(f"#### {tr('Navegación')}")
 view_labels = {
     "🔎 Análisis": "🔎 Análisis",
     "🛡️ Reputación IP": "🛡️ Reputación IP",
+    "🕘 Historial": "🕘 Historial",
     "🔐 Configuración": "🔐 Configuración",
     "📄 Informes": "📄 Informes",
+    "📥 Importar CTI": "📥 Importar CTI",
     "📰 Noticias": "📰 Noticias",
     "🌐 Exposición pública": "🌐 Exposición pública",
     "🗺️ Mapa de víctimas": "🗺️ Mapa de víctimas",
@@ -141,7 +147,7 @@ st.sidebar.warning(tr("Interfaz sin autenticación. Mantén InfoHunter en localh
 render_brand_header("InfoHunter", tr("Análisis OSINT local para dominios, emails y nombres de usuario."))
 link_error = st.session_state.pop("ip_reputation_link_error", None)
 if link_error:
-    st.error(link_error)
+    error_state(link_error)
 st.info(tr("Esta interfaz no incluye autenticación: mantenla en localhost y no la expongas a Internet o a redes compartidas."))
 
 exposure_result = st.session_state.get("public_exposure_result", {})
@@ -166,10 +172,14 @@ if active_view == "🔎 Análisis":
     render_analysis_tab()
 elif active_view == "🛡️ Reputación IP":
     render_ip_reputation_tab()
+elif active_view == "🕘 Historial":
+    render_history_tab()
 elif active_view == "🔐 Configuración":
     render_configuration_tab()
 elif active_view == "📄 Informes":
     render_reports_tab()
+elif active_view == "📥 Importar CTI":
+    render_cti_import_tab()
 elif active_view == "📰 Noticias":
     render_news_tab()
 elif active_view == "🗺️ Mapa de víctimas":
