@@ -10,6 +10,21 @@ been published yet.
 
 ### Added
 
+- Unified PDF template for domain/email/username reports: cover,
+  contents, executive summary, consistent tables, header/footer with
+  pagination and date, sources consulted with consultation time,
+  limitations and a visible unverified mark, in Spanish and English
+  (email/username were English-only canvas reports). Email reports
+  include breach metadata/counts only: credential values and
+  Intelligence X previews are omitted.
+- TLP classification selector (CLEAR/GREEN/AMBER/RED, default AMBER)
+  for analysis and public-exposure exports: banner/watermark and
+  metadata in the PDF, `tlp`/`classification` bundle metadata, and a
+  STIX 2.1 marking definition on every object. Sharing instruction
+  only; files are not encrypted.
+
+### Added
+
 - Keyless email/username sources in **Análisis**: GitLab and Keybase public
   profiles and an opt-in, bounded WhatsMyName site check (150 sites,
   cached dataset, username sent as profile-page GET, no registrations or

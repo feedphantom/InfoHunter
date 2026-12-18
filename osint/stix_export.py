@@ -12,8 +12,9 @@ a matching handle does not establish identity or attribution.
 IDs are deterministic: SCO ids follow the STIX 2.1 UUIDv5 contributing-
 properties algorithm, and SDO ids are UUIDv5 values derived from the stable
 finding ids and patterns, so re-exporting the same results yields the same
-object ids. No TLP or other marking definition is applied: review the bundle
-before sharing it, exactly as with the other exports.
+object ids. A TLP marking definition (from the bundle metadata or the
+analyst-selected level, default TLP:AMBER) is applied to every object;
+it is a sharing instruction, not a technical control.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ import uuid
 from datetime import datetime, timezone
 
 from hunter_common import load_bundle, safe_web_url, utc_now
+
+from osint.tlp import normalize_tlp, stix_marking
 
 _SPEC_VERSION = "2.1"
 # STIX 2.1 deterministic SCO id namespace (spec section on SCO ids).
@@ -211,7 +214,8 @@ def _sdo(kind: str, object_id: str, created: str, modified: str, identity_id: st
     return result
 
 
-def export_stix(bundle: dict, exported_at: str | None = None) -> bytes:
+def export_stix(bundle: dict, exported_at: str | None = None,
+                tlp: str | None = None) -> bytes:
     """Build a STIX 2.1 bundle (JSON bytes) from a hunter.bundle/v1 dict."""
     clean = load_bundle(json.dumps(bundle, ensure_ascii=False, allow_nan=False))
     exported = _timestamp(exported_at or utc_now(), utc_now())
@@ -380,7 +384,12 @@ def export_stix(bundle: dict, exported_at: str | None = None) -> bytes:
                if findings else ["infohunter-export"])
     add(report)
 
-    ordered = [identity, report]
+    marking = stix_marking(
+        normalize_tlp(tlp if tlp is not None else clean.get("tlp")),
+        _NAMESPACE, exported)
+    for obj in objects.values():
+        obj["object_marking_refs"] = [marking["id"]]
+    ordered = [marking, identity, report]
     ordered.extend(obj for object_id, obj in objects.items()
                    if object_id not in {identity_id, report["id"]})
     bundle_out = {"type": "bundle",

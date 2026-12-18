@@ -7,6 +7,7 @@ import re
 
 from osint.config import API_KEYS, Settings
 from osint.results import SourceResult
+from osint.tlp import bundle_metadata, normalize_tlp
 
 _SENSITIVE = re.compile(r"password|passwd|passphrase|secret|token|api.?key|authorization|cookie|credential|hash|salt|^raw$", re.I)
 _PROVIDER_URLS = {
@@ -48,7 +49,7 @@ def _redact(value, secrets=(), depth=0):
     return result
 
 
-def analysis_bundle(kind: str, target: str, results: dict, observed_at: str | None = None) -> dict:
+def analysis_bundle(kind: str, target: str, results: dict, observed_at: str | None = None, tlp: str | None = None) -> dict:
     from hunter_common import make_bundle, safe_web_url, utc_now
     observed_at = observed_at or utc_now()
     settings = Settings.from_environment()
@@ -84,10 +85,12 @@ def analysis_bundle(kind: str, target: str, results: dict, observed_at: str | No
             "evidence": {"search_type": kind, "state": result.state.value, "data": evidence},
         })
     entities = [{"type": {"Dominio": "domain", "Email": "email", "Usuario": "username"}.get(kind, "indicator"), "value": target, "label": target}] if findings else []
-    return make_bundle("InfoHunter", findings, entities=entities)
+    bundle = make_bundle("InfoHunter", findings, entities=entities)
+    bundle.update(bundle_metadata(normalize_tlp(tlp)))
+    return bundle
 
 
-def exposure_bundle(result: dict) -> dict:
+def exposure_bundle(result: dict, tlp: str | None = None) -> dict:
     """Only search matches; never include fallback recent advisories as matches."""
     from hunter_common import make_bundle, safe_web_url, utc_now
     observed_at = result.get("observed_at") or utc_now()
@@ -106,4 +109,6 @@ def exposure_bundle(result: dict) -> dict:
                            "summary": summary, "source": source, "source_url": safe_web_url(url),
                            "observed_at": observed_at, "event_at": "", "entity_values": [query],
                            "severity": "info", "kind": kind, "evidence": _redact(evidence)})
-    return make_bundle("InfoHunter", normalized)
+    bundle = make_bundle("InfoHunter", normalized)
+    bundle.update(bundle_metadata(normalize_tlp(tlp)))
+    return bundle

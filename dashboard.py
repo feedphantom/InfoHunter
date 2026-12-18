@@ -22,6 +22,7 @@ from osint.result_status import source_status
 from osint.tool_status import harvester_key_file_status, optional_tool_status
 from osint.ransomwhere import fetch_recent_victims, search_recent_victims
 from i18n import translate as tr
+from osint.tlp import DEFAULT_TLP, TLP_LEVELS
 
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -100,13 +101,14 @@ SOURCE_OPTIONS = {
 METADATA_KEYS = {"email", "username", "domain"}
 
 
-def _create_pdf(kind: str, target: str, result: dict, language: str = "es") -> str:
+def _create_pdf(kind: str, target: str, result: dict, language: str = "es", tlp: str | None = None, consulted_at: str | None = None) -> str:
     if kind == "Usuario":
         return report_generator.generate_osint_pdf_username(
             target,
             result.get("sherlock_profiles", []),
             result.get("maigret_profiles", []),
-            output_dir=str(REPORTS_DIR),
+            output_dir=str(REPORTS_DIR), language=language, tlp=tlp,
+            consulted_at=consulted_at,
         )
     if kind == "Email":
         return report_generator.generate_osint_pdf_email(
@@ -115,7 +117,8 @@ def _create_pdf(kind: str, target: str, result: dict, language: str = "es") -> s
             result.get("breachdirectory", {}),
             result.get("holehe", []),
             result.get("intelx", {}),
-            output_dir=str(REPORTS_DIR),
+            output_dir=str(REPORTS_DIR), language=language, tlp=tlp,
+            consulted_at=consulted_at,
         )
     return report_generator.generate_osint_pdf_domain(
         target,
@@ -129,7 +132,7 @@ def _create_pdf(kind: str, target: str, result: dict, language: str = "es") -> s
         result.get("shodan", {}),
         result.get("virustotal", {}),
         output_dir=str(REPORTS_DIR),
-        language=language,
+        language=language, tlp=tlp, consulted_at=consulted_at,
     )
 
 
@@ -371,9 +374,13 @@ def render_analysis_tab() -> None:
             message = tr("{count} fuente(s) requieren atención. Sus detalles aparecen abiertos debajo.").format(count=problem_count)
             st.warning(message)
 
+        export_tlp = st.selectbox(
+            tr("Clasificación TLP de la exportación"), TLP_LEVELS,
+            index=TLP_LEVELS.index(DEFAULT_TLP), key="analysis_export_tlp",
+            help=tr("Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado."))
         from osint.bundles import analysis_bundle
         from hunter_bridge import find_prior_mentions, render_prior_mentions
-        bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"))
+        bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"), tlp=export_tlp)
         mentions = saved.get("cross_enrichment")
         if mentions is None:  # Result saved before cross-enrichment existed.
             mentions = find_prior_mentions(
@@ -406,18 +413,16 @@ def render_analysis_tab() -> None:
             render_case_handoff(bundle, key="infohunter_analysis", language=st.session_state.get("ui_language", "es"))
             st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-osint.hunter.json", mime="application/json", key="analysis_bundle_download")
             from osint.stix_export import export_stix
-            st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle), file_name="infohunter-osint.stix.json", mime="application/stix+json", key="analysis_stix_download")
+            st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle, tlp=export_tlp), file_name="infohunter-osint.stix.json", mime="application/stix+json", key="analysis_stix_download")
             st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
 
-        report_language = "en"
-        if kind == "Dominio":
-            language_label = st.selectbox(
-                tr("Idioma del informe PDF"),
-                ["es", "en"],
-                format_func=lambda value: "Español" if value == "es" else "English",
-                key="domain_report_language",
-            )
-            report_language = language_label
+        report_language = st.selectbox(
+            tr("Idioma del informe PDF"),
+            ["es", "en"],
+            index=0 if st.session_state.get("ui_language", "es") == "es" else 1,
+            format_func=lambda value: "Español" if value == "es" else "English",
+            key="report_language",
+        )
 
         if st.button(tr("Crear informe PDF local"), key="create_pdf"):
             try:
@@ -426,10 +431,12 @@ def render_analysis_tab() -> None:
                     for source, value in result.items()
                 }
                 pdf_path = _create_pdf(
-                    kind, normalized_target, legacy_result, language=report_language
+                    kind, normalized_target, legacy_result,
+                    language=report_language, tlp=export_tlp,
+                    consulted_at=saved.get("started_at"),
                 )
                 st.session_state["generated_pdf"] = {
-                    "analysis_key": (kind, normalized_target, report_language),
+                    "analysis_key": (kind, normalized_target, report_language, export_tlp),
                     "path": pdf_path,
                 }
                 st.success(tr("Informe generado."))
@@ -439,7 +446,7 @@ def render_analysis_tab() -> None:
         generated_pdf = st.session_state.get("generated_pdf")
         if (
             generated_pdf
-            and generated_pdf.get("analysis_key") == (kind, normalized_target, report_language)
+            and generated_pdf.get("analysis_key") == (kind, normalized_target, report_language, export_tlp)
             and Path(generated_pdf["path"]).is_file()
         ):
             pdf_path = Path(generated_pdf["path"])
@@ -709,9 +716,13 @@ def render_public_exposure_tab() -> None:
     ransomware = result.get("ransomwhere", {})
     ransomware_items = ransomware.get("items", [])
     articles = result.get("articles", [])
+    export_tlp = st.selectbox(
+        tr("Clasificación TLP de la exportación"), TLP_LEVELS,
+        index=TLP_LEVELS.index(DEFAULT_TLP), key="exposure_export_tlp",
+        help=tr("Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado."))
     from osint.bundles import exposure_bundle
     from hunter_bridge import index_bundle, render_case_handoff
-    bundle = exposure_bundle(result)
+    bundle = exposure_bundle(result, tlp=export_tlp)
     if bundle.get("findings"):
         try:
             index_bundle(bundle)
@@ -720,7 +731,7 @@ def render_public_exposure_tab() -> None:
         render_case_handoff(bundle, key="infohunter_public_exposure", language=st.session_state.get("ui_language", "es"))
         st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-exposicion.hunter.json", mime="application/json", key="exposure_bundle_download")
         from osint.stix_export import export_stix
-        st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle), file_name="infohunter-exposicion.stix.json", mime="application/stix+json", key="exposure_stix_download")
+        st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle, tlp=export_tlp), file_name="infohunter-exposicion.stix.json", mime="application/stix+json", key="exposure_stix_download")
         st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
     metric_cols = st.columns(3)
     metric_cols[0].metric(tr("Avisos oficiales coincidentes"), len(official_items))

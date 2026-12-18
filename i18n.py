@@ -104,6 +104,8 @@ TRANSLATIONS = {
     "Inicio": "Started",
     "fuente(s) requieren atención. Sus detalles aparecen abiertos debajo.": "source(s) need attention. Their details are expanded below.",
     "Idioma del informe PDF": "PDF report language",
+    "Clasificación TLP de la exportación": "Export TLP classification",
+    "Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado.": "Printed in the PDF, in PDF and bundle metadata and as a STIX marking definition. It is a sharing instruction, not a technical control: the file is not encrypted.",
     "Crear informe PDF local": "Create local PDF report",
     "Informe generado.": "Report generated.",
     "Descargar informe PDF": "Download PDF report",
