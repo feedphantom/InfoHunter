@@ -427,6 +427,9 @@ def render_analysis_tab() -> None:
             from osint.stix_export import export_stix
             st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle, tlp=export_tlp), file_name="infohunter-osint.stix.json", mime="application/stix+json", key="analysis_stix_download")
             st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
+            from osint.misp_export import export_misp
+            st.download_button(tr("Descargar MISP"), export_misp(bundle), file_name="infohunter-osint.misp.json", mime="application/json", key="analysis_misp_download")
+            st.caption(tr("Evento MISP sin publicar, distribución «solo tu organización», nivel de amenaza sin definir y atributos sin marcar para IDS: revísalo en MISP antes de compartirlo; nada afirma maliciosidad ni atribución."))
 
         report_language = st.selectbox(
             tr("Idioma del informe PDF"),
@@ -930,6 +933,9 @@ def render_public_exposure_tab() -> None:
         from osint.stix_export import export_stix
         st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle, tlp=export_tlp), file_name="infohunter-exposicion.stix.json", mime="application/stix+json", key="exposure_stix_download")
         st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
+        from osint.misp_export import export_misp
+        st.download_button(tr("Descargar MISP"), export_misp(bundle), file_name="infohunter-exposicion.misp.json", mime="application/json", key="exposure_misp_download")
+        st.caption(tr("Evento MISP sin publicar, distribución «solo tu organización», nivel de amenaza sin definir y atributos sin marcar para IDS: revísalo en MISP antes de compartirlo; nada afirma maliciosidad ni atribución."))
     metric_cols = st.columns(3)
     metric_cols[0].metric(tr("Avisos oficiales coincidentes"), len(official_items))
     metric_cols[1].metric(tr("Reclamaciones ransomware"), len(ransomware_items))

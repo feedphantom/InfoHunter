@@ -44,7 +44,11 @@ class NewsDashboardTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertIn("Guardar API keys", [button.label for button in app.button])
         provider_inputs = [item for item in app.text_input if str(item.key).startswith("api_key_input_")]
-        self.assertEqual(len(provider_inputs), 8)
+        self.assertEqual(len(provider_inputs), 11)
+        for key_name in ("URLSCAN_API_KEY", "CIRCL_PDNS_USERNAME",
+                         "CIRCL_PDNS_PASSWORD"):
+            self.assertIn(f"api_key_input_{key_name}",
+                          [str(item.key) for item in provider_inputs])
         self.assertIn("api_key_input_ABUSECH_AUTH_KEY", [str(item.key) for item in provider_inputs])
         self.assertIn("Ruta del YAML de theHarvester", [item.label for item in app.text_input])
 

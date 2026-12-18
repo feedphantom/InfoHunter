@@ -12,6 +12,28 @@ been published yet.
 
 ### Added
 
+- Infrastructure pivots in the IP/indicator section, no key needed:
+  expansive crt.sh by domain (subdomains, sibling names on shared
+  certificates, bounded certificates) and by certificate organization,
+  Wayback CDX URL history (collapsed, capped; the domain-analysis Wayback
+  source is bounded the same way), Common Crawl latest-index URL history,
+  ASN/prefix expansion with announced ranges and BGP neighbours through
+  BGPView + RIPEstat (partial degradation recorded), and a direct
+  favicon-hash (Shodan-style mmh3, pure Python) + TLS-certificate probe of
+  the exact entered host over HTTPS with no redirects followed and
+  private/reserved resolution refused. JARM is documented as not included.
+- Opt-in keyed sources, never queried without their key and rate-limited
+  locally: VirusTotal existing reports for domain/IP/URL/hash (nothing
+  submitted; the domain-analysis source shares the limiter and redacts its
+  key from errors), urlscan.io past-scan search (no scan ever submitted),
+  and CIRCL Passive DNS historical records with the active resolver
+  disabled (CIRCL-approved credentials, not a self-service free key).
+  New Settings fields `URLSCAN_API_KEY`, `CIRCL_PDNS_USERNAME` and
+  `CIRCL_PDNS_PASSWORD`; keys are redacted from evidence and errors.
+- MISP event export next to every STIX 2.1 download: unpublished,
+  organisation-only distribution, undefined threat level, no IDS-flagged
+  attributes, deterministic UUIDv5 ids, same redaction as the bundle.
+
 - **📥 Importar CTI / Import CTI** section: preview a third-party STIX 2.1
   bundle or MISP event (10 MiB / 5,000-object caps) as an unverified
   `hunter.bundle/v1` bundle with provenance, redaction/skip reporting and

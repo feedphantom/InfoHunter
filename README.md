@@ -36,6 +36,9 @@ On macOS/Linux, start it with `bash run.sh` (equivalent of `run.ps1` on Windows;
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
 - Query public IPv4/IPv6 reputation with AbuseIPDB, routing context with RIPEstat and BGPView, and observed ports/CPEs/vulnerabilities with Shodan InternetDB from the IP reputation dashboard section.
 - Check a URL, domain or hash against abuse.ch URLhaus and ThreatFox, and match a URL locally against the OpenPhish community feed, from the same dashboard section.
+- Pivot on infrastructure without a key: expansive crt.sh by domain or certificate organization (subdomains and sibling names), Wayback CDX and Common Crawl URL history, ASN/prefix expansion with announced ranges and BGP neighbours (BGPView + RIPEstat), and a direct favicon-hash/TLS-certificate probe of the exact host you enter.
+- Optionally query VirusTotal and urlscan.io with their free keys (existing reports/past scans only — nothing is ever submitted) and CIRCL Passive DNS with CIRCL-approved credentials; without a key these sources are never queried.
+- Export the same results as an unpublished MISP event (organisation-only distribution, undefined threat level, no IDS-flagged attributes) next to the STIX 2.1 export.
 - See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
 - Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)), and preview third-party STIX 2.1/MISP files as unverified bundles for case handoff (see [STIX 2.1 and MISP import](#stix-21-and-misp-import)).
 - Keep a bounded local snapshot after each domain analysis and see what changed since the previous one: new or vanished subdomains, changed DNS records, and new, expired or vanished crt.sh certificates.
@@ -53,6 +56,22 @@ The same section checks one URL, domain or hash against [abuse.ch URLhaus](https
 [OpenPhish](https://openphish.com/) needs no key: InfoHunter downloads the public community feed and matches the URL locally, so the queried URL is never sent to OpenPhish. The free feed is a small, delayed subset (a few hundred URLs) for personal/research use, so no match proves nothing; check OpenPhish's terms before any commercial use.
 
 [AbuseIPDB CHECK](https://docs.abuseipdb.com/#check-endpoint) provides a community abuse score (0–100), report counts, last report and available country/network metadata. Choose 1–365 days of reports (30 by default). A zero score or no reports does not establish safety, and an IP's country does not attribute an attacker. Only a deliberate query sends the chosen IP; it does not resolve domains or submit abuse reports. A quota error is shown without automatic retries. No new dependencies are needed.
+
+### Infrastructure pivots (no key) and keyed sources (opt-in)
+
+The same section offers infrastructure pivots that need no key. Each runs only when you select it and click **Consultar indicador elegido / Query selected indicator**, sends only the selected indicator to the chosen service, and returns bounded, deduplicated evidence that joins the usual bundle/CaseHunter/STIX/MISP flow:
+
+- **crt.sh domain expansion** queries Certificate Transparency for `%.domain` and the exact domain (deduplicated, 2 MiB response cap): subdomains, sibling names that share a certificate but sit outside the domain, and up to 100 certificates. **crt.sh organization expansion** (its own input below the indicator section) searches certificates by subject organization (`O=`, OV/EV certificates) and lists up to 200 hostnames. CT names are historical records: they do not prove current deployment, ownership or control, DV-only organizations will not appear in organization search, and absence proves nothing.
+- **Wayback CDX** returns one collapsed row per archived URL under the domain (subdomains included), capped at 200 rows from the archive and 100 shown, with first-capture timestamps. The domain analysis keeps its existing bounded Wayback source. Archived URLs are history, not current exposure, and the archive is incomplete.
+- **Common Crawl** reads the latest crawl index from `index.commoncrawl.org` (the returned index endpoint is pinned to that host before it is followed) and returns up to 200 indexed URLs under the domain, deduplicated to the latest capture per URL. One crawl only: absence proves nothing.
+- **ASN expansion** starts from the BGPView prefix/ASN for a public IP and expands up to three origin ASNs with BGPView announced prefixes and peers plus RIPEstat announced prefixes and ASN neighbours, each list bounded (100 prefixes, 50 neighbours/peers) and degrading to partial results with the errors recorded if one endpoint fails or is too large. Routing context only: not ownership, reputation or attribution.
+- **Favicon hash + TLS certificate (direct)** is the one explicit exception to "indicator URLs are never visited": it connects directly over HTTPS to the exact host you entered (a URL contributes only its host and port; the path is never requested), validates that DNS answers are public before connecting, refuses private/reserved/multicast addresses and `.onion`, sends one `GET /favicon.ico` (256 KiB cap), reports redirects without following them, and computes the Shodan-style favicon hash locally (MurmurHash3 of the RFC 2045 base64 encoding, pure Python, no new dependency; `http.favicon.hash:<value>`) plus MD5/SHA-256 of the icon and the TLS certificate SHA-256/SHA-1 fingerprint, subject/issuer, SANs and validity. That host will see your IP, so do not use it for hosts you do not want to touch directly; sites that redirect the apex to `www` will report the redirect — enter the `www` host explicitly if you want its icon. A shared favicon or certificate hash is a pivot lead, not proof of common ownership. **JARM is not included**: a faithful JARM fingerprint needs several crafted TLS ClientHellos with non-standard cipher/extension sets, which Python's standard library cannot emit safely or portably; the certificate fingerprint is offered instead.
+
+Keyed sources are opt-in and are **never queried without their key** (the button stays disabled and the adapter refuses before any request). Save keys in **Configuración / Settings** or enter a temporary one; each key is sent only to its own provider, is redacted from evidence and errors, and a local in-process rate limit guards the free quotas (other processes using the same key are not coordinated):
+
+- **VirusTotal** (`VT_API_KEY`, already used by the domain analysis) reads the existing report for a domain, IP, URL or file hash. Nothing is ever submitted for scanning or rescanning. The free public API allows about 4 requests/minute and 500/day, so InfoHunter enforces 15 seconds between VirusTotal lookups in this process; check VirusTotal's terms for your use (the public API is non-commercial). Engine counts are third-party opinions to review, not a verdict.
+- **urlscan.io** (`URLSCAN_API_KEY`) searches past scans by domain, IP or exact URL (`page.domain:`/`page.ip:`/`page.url:`, 20 results shown). No new scan is ever submitted, so the indicator is not visited and nothing is published. Free accounts may only search recent history; absence proves nothing.
+- **CIRCL Passive DNS** (`CIRCL_PDNS_USERNAME` + `CIRCL_PDNS_PASSWORD`) returns up to 100 historical passive-DNS records for a domain or IP, with CIRCL's active resolver disabled. Honest limit: this is **not a self-service free key** — CIRCL restricts Passive DNS to trusted partners approved after contacting them with affiliation and intended use. Without approved credentials the source simply stays off. Old resolutions do not prove current hosting or attribution.
 
 Results can be downloaded as `hunter.bundle/v1`, indexed in HunterSuite and sent to a CaseHunter case with provenance and query time. API keys do not enter these results. The dedicated IP section is separate from the domain/email/username CLI analyses and their PDF reports.
 
@@ -133,7 +152,8 @@ Tools that InfoHunter runs as separate commands belong in the `[osint-tools]` ex
 - `osint/config.py` is the single provider-key lookup and status surface; `osint/news.py` contains the GDELT and public-advisory adapters, and `osint/ransomwhere.py` contains the Ransomwhere.org metadata lookup.
 - `osint/results.py` defines the normalized `SourceResult` contract; `osint/concurrency.py` applies it to source execution.
 - Domain, email, and username analyzers support structured results for the dashboard and keep legacy payloads for existing CLI/report callers.
-- `osint/stix_export.py` builds the STIX 2.1 bundle from a redacted hunter bundle.
+- `osint/stix_export.py` builds the STIX 2.1 bundle and `osint/misp_export.py` the MISP event, both from a redacted hunter bundle.
+- `hunter_osint.py` holds the explicit indicator providers (keyless pivots, abuse.ch, VirusTotal, urlscan.io, CIRCL Passive DNS) behind one click-to-query UI; nothing queries at import or startup.
 - `osint/domain_snapshots.py` normalizes domain results into bounded local snapshots and diffs successive analyses (subdomains, DNS, certificates) without any network access.
 - `osint/report_template.py` is the shared PDF template (copied per suite repo until `hunter-shared` exists) and `osint/tlp.py` the TLP classification; `osint/pdf_common.py` keeps low-level helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
@@ -267,6 +287,17 @@ credentials are dropped and never downloaded, unknown/custom properties
 are not copied, revoked/deleted records are skipped, and MISP attachment
 payloads are never imported. Review provenance before sending anything to
 a case or acting on an indicator.
+
+## MISP export
+
+Wherever the dashboard offers the STIX 2.1 download it also offers **Descargar MISP / Download MISP**: a MISP event JSON built locally from the same redacted hunter bundle, with no network access and no contact with any MISP instance. Entities become attributes (`domain`, `ip-dst`, `url`, `email-src`, `md5`/`sha1`/`sha256`, all in their usual MISP categories; usernames and organizations stay plain `text` context), and each finding becomes an `External analysis` `text` attribute (title, summary, provenance and bounded redacted evidence) plus a `link` attribute for its source reference when one exists.
+
+Limits, deliberately:
+
+- **Unpublished and organisation-only.** The event is created with `published: false`, `distribution: "0"` (your organisation only), `threat_level_id: "4"` (undefined) and `analysis: "0"` (initial), tagged `infohunter:unverified`. Review it in MISP and set distribution/tags deliberately before sharing; InfoHunter applies no TLP marking.
+- **No invented attribution or maliciousness.** No attribute is marked `to_ids`, and no threat-actor, campaign or galaxy data is generated: a public source returning data about an entity does not establish that it is malicious or attributable to any actor.
+- **Same redaction as the hunter bundle, plus a second pass**, exactly as in the STIX export: provider secrets, credential fields, breach previews and local paths never enter the event, and evidence is bounded.
+- **Deterministic UUIDs.** Event and attribute uuids are UUIDv5 values derived from the stable finding ids and attribute values, so re-exporting the same results yields the same uuids — re-importing into the same MISP instance may collide with the earlier import instead of duplicating it. It is a one-way export: InfoHunter does not import MISP events.
 
 ## Domain snapshots and diff
 
