@@ -4,7 +4,6 @@ import json
 
 import requests
 
-
 RANSOMWHERE_VICTIMS_URL = "https://ransomwhere.org/api/victims"
 RANSOMWHERE_DOCS_URL = "https://ransomwhere.org/developers"
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024

@@ -1,12 +1,11 @@
 """Application settings and secret lookup in one place."""
 
-from dataclasses import dataclass, field
 import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Mapping
 
 from dotenv import set_key, unset_key
-
 
 API_KEYS = {
     "HIBP_API_KEY": "Have I Been Pwned",

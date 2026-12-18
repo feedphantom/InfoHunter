@@ -4,3 +4,10 @@ port = 8504
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#ff4b62"
+backgroundColor = "#0e1117"
+secondaryBackgroundColor = "#25262f"
+textColor = "#f5f7fb"

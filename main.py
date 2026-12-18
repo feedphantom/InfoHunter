@@ -2,12 +2,11 @@
 
 import argparse
 
-import osint.tls  # Load the system CA store before importing request clients.
 from dotenv import load_dotenv
 
+import osint.tls  # noqa: F401  (side effect: system CA store)
 from osint import domain_analyzer, email_analyzer, report_generator, username_analyzer
 from osint.input_validation import validate_target
-
 
 BANNER = r"""
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
+
 from osint.results import SourceResult
 
 

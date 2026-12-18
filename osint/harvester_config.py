@@ -6,19 +6,18 @@ updates preserve unrelated data, but PyYAML normalizes formatting and comments.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import importlib.util
 import os
-from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import tempfile
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
 
-from filelock import FileLock, Timeout
 import yaml
-
+from filelock import FileLock, Timeout
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH_ENV = "THEHARVESTER_API_KEYS_PATH"

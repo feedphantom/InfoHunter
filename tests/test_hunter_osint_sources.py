@@ -4,7 +4,6 @@ import os
 import unittest
 from unittest.mock import patch
 
-import hunter_osint
 from hunter_osint import LookupError, candidates, lookup, lookup_bundle, query_spec
 
 

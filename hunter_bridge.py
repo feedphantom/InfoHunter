@@ -1,15 +1,15 @@
 """Local, durable interchange and search index for independently installed apps."""
 from __future__ import annotations
 
-from contextlib import contextmanager
 import hashlib
 import ipaddress
 import json
 import os
-from pathlib import Path
 import re
 import sqlite3
 import uuid
+from contextlib import contextmanager
+from pathlib import Path
 
 from hunter_common import load_bundle, safe_web_url, utc_now
 

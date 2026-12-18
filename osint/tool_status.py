@@ -5,11 +5,9 @@ from pathlib import Path
 from osint.harvester_config import HarvesterConfigError, read_config, resolve_config_path
 from osint.tool_runner import resolve_tool
 
-
 OPTIONAL_TOOLS = {
     "Sherlock": "sherlock",
     "Maigret": "maigret",
-    "Holehe": "holehe",
     "theHarvester": "theHarvester",
 }
 
