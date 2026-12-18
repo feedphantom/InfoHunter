@@ -29,7 +29,8 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Generate and download PDF reports.
 - Search recent news coverage for a term or APT name using the GDELT DOC API.
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
-- Query public IPv4/IPv6 reputation with AbuseIPDB and routing context with RIPEstat from the IP reputation dashboard section.
+- Query public IPv4/IPv6 reputation with AbuseIPDB, routing context with RIPEstat and BGPView, and observed ports/CPEs/vulnerabilities with Shodan InternetDB from the IP reputation dashboard section.
+- Check a URL, domain or hash against abuse.ch URLhaus and ThreatFox, and match a URL locally against the OpenPhish community feed, from the same dashboard section.
 - See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
 - Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)).
 - Keep a bounded local snapshot after each domain analysis and see what changed since the previous one: new or vanished subdomains, changed DNS records, and new, expired or vanished crt.sh certificates.
@@ -38,7 +39,13 @@ Some providers require API keys. Sources without configured keys report their ow
 
 ## IP reputation / Reputación IP
 
-Open **Configuración / Settings** and save your **AbuseIPDB** key, then open **🛡️ Reputación IP / IP reputation**. Enter one public IPv4/IPv6 address, choose the provider and click **Consultar indicador elegido / Query selected indicator**. RIPEstat does not need a key; AbuseIPDB uses `ABUSEIPDB_API_KEY` from InfoHunter's local `.env` or environment. Existing keys are never displayed. Other suite applications keep their own configuration.
+Open **Configuración / Settings** and save your **AbuseIPDB** key, then open **🛡️ Reputación IP / IP reputation**. Enter one public IPv4/IPv6 address, choose the provider and click **Consultar indicador elegido / Query selected indicator**. RIPEstat, BGPView and Shodan InternetDB do not need a key; AbuseIPDB uses `ABUSEIPDB_API_KEY` from InfoHunter's local `.env` or environment. Existing keys are never displayed. Other suite applications keep their own configuration.
+
+[Shodan InternetDB](https://internetdb.shodan.io/) returns ports, CPEs, hostnames, tags and associated vulnerabilities from past scans without a key: a snapshot, not proof of current exposure or of who operates the host, and no data does not prove a host exposes nothing. [BGPView](https://bgpview.docs.apiary.io/) adds announced prefix/ASN and RIR allocation context without a key, next to RIPEstat; routing context is not ownership or reputation.
+
+The same section checks one URL, domain or hash against [abuse.ch URLhaus](https://urlhaus-api.abuse.ch/) (malware-distribution listings, with dates, threat and payload family when known) and [ThreatFox](https://threatfox.abuse.ch/api/) (community IOCs with malware family and confidence level; the API only exposes IOCs from the last 6 months). Since 2025-06-30 abuse.ch requires a free Auth-Key from [auth.abuse.ch](https://auth.abuse.ch/) for both: save it as `ABUSECH_AUTH_KEY` in Settings or enter a temporary one; without it InfoHunter says so and does not query. A listing is a community report to review, absence does not establish safety, and the indicator URL is only sent as text to abuse.ch, never visited.
+
+[OpenPhish](https://openphish.com/) needs no key: InfoHunter downloads the public community feed and matches the URL locally, so the queried URL is never sent to OpenPhish. The free feed is a small, delayed subset (a few hundred URLs) for personal/research use, so no match proves nothing; check OpenPhish's terms before any commercial use.
 
 [AbuseIPDB CHECK](https://docs.abuseipdb.com/#check-endpoint) provides a community abuse score (0–100), report counts, last report and available country/network metadata. Choose 1–365 days of reports (30 by default). A zero score or no reports does not establish safety, and an IP's country does not attribute an attacker. Only a deliberate query sends the chosen IP; it does not resolve domains or submit abuse reports. A quota error is shown without automatic retries. No new dependencies are needed.
 

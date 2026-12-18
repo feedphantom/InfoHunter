@@ -8,6 +8,21 @@ been published yet.
 
 ## [Unreleased]
 
+### Added
+
+- Keyless OSINT sources in the IP/indicator section: Shodan InternetDB
+  (observed ports, CPEs, tags and associated vulnerabilities for a public
+  IP) and BGPView (announced prefix/ASN and RIR context, next to the
+  existing RIPEstat), plus OpenPhish community-feed matching for a URL,
+  downloaded and compared locally so the URL is never sent to OpenPhish.
+- abuse.ch URLhaus and ThreatFox lookups for a URL, domain, IP or hash,
+  with dates, threat/malware family and confidence when available.
+  abuse.ch has required a free Auth-Key since 2025-06-30, so these two
+  use `ABUSECH_AUTH_KEY` (Settings or temporary) and say so clearly
+  instead of querying without one. Listings stay unverified community
+  reports; absence never establishes safety and indicator URLs are
+  never visited.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
