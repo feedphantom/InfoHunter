@@ -10,6 +10,7 @@ from dashboard import (
     SOURCE_OPTIONS,
     render_analysis_tab,
     render_configuration_tab,
+    render_history_tab,
     render_news_tab,
     render_public_exposure_tab,
     render_reports_tab,
@@ -91,6 +92,7 @@ st.sidebar.markdown(f"#### {tr('Navegación')}")
 view_labels = {
     "🔎 Análisis": "🔎 Análisis",
     "🛡️ Reputación IP": "🛡️ Reputación IP",
+    "🕘 Historial": "🕘 Historial",
     "🔐 Configuración": "🔐 Configuración",
     "📄 Informes": "📄 Informes",
     "📰 Noticias": "📰 Noticias",
@@ -166,6 +168,8 @@ if active_view == "🔎 Análisis":
     render_analysis_tab()
 elif active_view == "🛡️ Reputación IP":
     render_ip_reputation_tab()
+elif active_view == "🕘 Historial":
+    render_history_tab()
 elif active_view == "🔐 Configuración":
     render_configuration_tab()
 elif active_view == "📄 Informes":
