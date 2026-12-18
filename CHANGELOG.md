@@ -8,16 +8,31 @@ been published yet.
 
 ## [Unreleased]
 
+- Suite visual polish: common dark theme, header/footer with version and suite link, and a per-tool SVG icon/favicon (shared crosshair system). README corrected to seven tools with release links; `run.sh` added for macOS/Linux plus `run.ps1` and `requirements-lock.txt` added.
+
 ### Added
 
-- **📥 Importar CTI / Import CTI** section: preview a third-party STIX 2.1
-  bundle or MISP event (10 MiB / 5,000-object caps) as an unverified
-  `hunter.bundle/v1` bundle with provenance, redaction/skip reporting and
-  the usual CaseHunter handoff; declared confidence/`to_ids` are never
-  adopted and MISP attachment payloads are never imported.
-- `CONTRIBUTING.md`, `SECURITY.md` (private reporting via GitHub's Security
-  tab, synthetic reproducers only) and issue/PR templates.
+- Local, deletable query history and comparison for domain, email,
+  username and IP analyses (**Historial / History** view, ES/EN):
+  bounded per-source facts (no secret-shaped keys, errors as state),
+  change summary after each analysis, per-source comparison of any two
+  queries of the same indicator with not-comparable sources called out,
+  and deletion of one query, one indicator or the whole history.
+  `INFOHUNTER_QUERY_HISTORY=0` disables recording. Domain snapshots
+  remain the detailed domain view.
 
+- Unified PDF template for domain/email/username reports: cover,
+  contents, executive summary, consistent tables, header/footer with
+  pagination and date, sources consulted with consultation time,
+  limitations and a visible unverified mark, in Spanish and English
+  (email/username were English-only canvas reports). Email reports
+  include breach metadata/counts only: credential values and
+  Intelligence X previews are omitted.
+- TLP classification selector (CLEAR/GREEN/AMBER/RED, default AMBER)
+  for analysis and public-exposure exports: banner/watermark and
+  metadata in the PDF, `tlp`/`classification` bundle metadata, and a
+  STIX 2.1 marking definition on every object. Sharing instruction
+  only; files are not encrypted.
 - Keyless email/username sources in **Análisis**: GitLab and Keybase public
   profiles and an opt-in, bounded WhatsMyName site check (150 sites,
   cached dataset, username sent as profile-page GET, no registrations or
