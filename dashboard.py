@@ -511,7 +511,10 @@ def render_history_tab() -> None:
         "que devolvieron las fuentes seleccionadas; una coincidencia de "
         "usuario o correo no prueba identidad."))
     from osint.query_history import (
-        clear_history, compare_entries, delete_entry, delete_indicator,
+        clear_history,
+        compare_entries,
+        delete_entry,
+        delete_indicator,
         list_entries,
     )
     try:

@@ -40,7 +40,7 @@ import hashlib
 import ipaddress
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from hunter_common import make_bundle, safe_web_url, utc_now
 
@@ -138,13 +138,13 @@ def _timestamp(value, fallback: str) -> str:
     for kind, candidate in candidates:
         try:
             if kind == "epoch":
-                parsed = datetime.fromtimestamp(candidate, tz=timezone.utc)
+                parsed = datetime.fromtimestamp(candidate, tz=UTC)
             else:
                 parsed = datetime.fromisoformat(
                     candidate.replace("Z", "+00:00"))
                 if parsed.tzinfo is None:
-                    parsed = parsed.replace(tzinfo=timezone.utc)
-            return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
+                    parsed = parsed.replace(tzinfo=UTC)
+            return parsed.astimezone(UTC).isoformat(timespec="seconds")
         except (ValueError, OverflowError, OSError):
             continue
     return fallback
@@ -619,7 +619,7 @@ def _misp_attribute(collector: _Collector, attribute: dict, event: dict,
 
     if "|" in attr_type:  # composite types: domain|ip, filename|sha256, ...
         parts = value.split("|")
-        for part_type, part_value in zip(attr_type.split("|"), parts):
+        for part_type, part_value in zip(attr_type.split("|"), parts, strict=False):
             mapped_type = _MISP_ATTRIBUTE_TYPES.get(part_type.strip())
             if mapped_type:
                 add(mapped_type, part_value.strip())

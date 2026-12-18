@@ -30,7 +30,7 @@ import os
 import re
 import tempfile
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA = "infohunter.query-history/v1"
@@ -83,12 +83,12 @@ def _iso(value=None) -> str:
         try:
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError:
-            parsed = datetime.now(timezone.utc)
+            parsed = datetime.now(UTC)
     else:
-        parsed = datetime.now(timezone.utc)
+        parsed = datetime.now(UTC)
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc).isoformat(
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC).isoformat(
         timespec="seconds").replace("+00:00", "Z")
 
 
@@ -169,7 +169,7 @@ def build_entry(kind, target, result, selected_sources=None,
 
 def _history_path(kind: str, target: str, base_dir=None) -> Path:
     digest = hashlib.sha256(
-        f"{kind}\0{target.casefold()}".encode("utf-8")).hexdigest()
+        f"{kind}\0{target.casefold()}".encode()).hexdigest()
     directory = Path(base_dir) if base_dir else default_history_dir()
     return directory / f"{digest}.json"
 

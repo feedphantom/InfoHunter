@@ -26,7 +26,7 @@ import ipaddress
 import json
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from hunter_common import load_bundle, safe_web_url, utc_now
 from osint.stix_export import _scrub, _scrub_evidence
@@ -51,9 +51,9 @@ def _moment(value, fallback: str) -> datetime:
             except ValueError:
                 continue
             if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=timezone.utc)
-            return parsed.astimezone(timezone.utc)
-    return datetime(2025, 1, 1, tzinfo=timezone.utc)
+                parsed = parsed.replace(tzinfo=UTC)
+            return parsed.astimezone(UTC)
+    return datetime(2025, 1, 1, tzinfo=UTC)
 
 
 def _attribute(category: str, type_: str, value: str, *, comment: str,
