@@ -10,6 +10,15 @@ been published yet.
 
 ### Added
 
+- Local, deletable query history and comparison for domain, email,
+  username and IP analyses (**Historial / History** view, ES/EN):
+  bounded per-source facts (no secret-shaped keys, errors as state),
+  change summary after each analysis, per-source comparison of any two
+  queries of the same indicator with not-comparable sources called out,
+  and deletion of one query, one indicator or the whole history.
+  `INFOHUNTER_QUERY_HISTORY=0` disables recording. Domain snapshots
+  remain the detailed domain view.
+
 - Keyless email/username sources in **Análisis**: GitLab and Keybase public
   profiles and an opt-in, bounded WhatsMyName site check (150 sites,
   cached dataset, username sent as profile-page GET, no registrations or

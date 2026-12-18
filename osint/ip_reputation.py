@@ -59,6 +59,13 @@ def render_ip_reputation_tab() -> None:
                 raise ValueError("IP lookup returned a different indicator")
             results = st.session_state.setdefault("ip_reputation_results", {})
             results[finding["id"]] = validated
+            # Local, deletable query history (same store as analyses).
+            try:
+                from osint.query_history import record_query
+                record_query("ip", target,
+                             {finding.get("source", "ip"): finding})
+            except Exception:  # noqa: BLE001 - history must not break lookup
+                pass
             while len(results) > 50:
                 results.pop(next(iter(results)))
 
