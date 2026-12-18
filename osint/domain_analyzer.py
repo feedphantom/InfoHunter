@@ -1,21 +1,20 @@
-import json
 import importlib.util
+import json
 import os
-import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+
+import dns.resolver
 import requests
 import whois
-import dns.resolver
-from shodan import Shodan
-import sublist3r
 
-from osint.config import get_api_key
 from osint.concurrency import run_sources
+from osint.config import get_api_key
 from osint.harvester_config import CONFIG_PATH_ENV, HarvesterConfigError, resolve_config_path, subprocess_environment
 from osint.tool_runner import require_tool
-from pyhunter import PyHunter
 
 # ANSI color codes for colored output
 RESET = "\033[0m"
@@ -67,6 +66,11 @@ def get_subdomains_sublist3r(domain):
     """
     print(f"{CYAN}[INFO] Enumerating subdomains with Sublist3r for {domain}...{RESET}")
     try:
+        import sublist3r  # optional extra [osint-tools]
+    except ImportError:
+        return {"error": "Sublist3r not installed (optional extra [osint-tools]: "
+                         "pip install -r requirements-osint-tools.txt)."}
+    try:
         subdomains = sublist3r.main(
             domain,
             40,
@@ -85,31 +89,119 @@ def get_subdomains_sublist3r(domain):
 
 
 # --- crt.sh for certificate transparency ---
+# The subdomain and certificate sources read the same crt.sh response. A
+# small in-process cache keeps one analysis from querying crt.sh twice.
+_crtsh_cache = {}
+_crtsh_cache_lock = threading.Lock()
+_CRTSH_CACHE_TTL_SECONDS = 300
+_CRTSH_CACHE_MAX_DOMAINS = 8
+_CRTSH_MAX_CERTIFICATES = 500
+
+
+def _fetch_crtsh(domain):
+    """Return (entries, error): entries is a list, error a message or None.
+
+    A non-200 response is an empty result, matching the historical
+    subdomains behavior; transport/parse failures are errors.
+    """
+    now = time.monotonic()
+    with _crtsh_cache_lock:
+        cached = _crtsh_cache.get(domain)
+        if cached and cached[0] > now:
+            return cached[1], cached[2]
+    print(f"{CYAN}[INFO] Querying crt.sh for {domain}...{RESET}")
+    try:
+        response = requests.get(
+            "https://crt.sh/",
+            params={"q": f"%.{domain}", "output": "json"},
+            timeout=15,
+        )
+        if response.status_code == 200:
+            data = response.json()
+            entries = data if isinstance(data, list) else []
+            error = None
+        else:
+            print(f"{YELLOW}[WARN] crt.sh returned status {response.status_code}.{RESET}")
+            entries, error = [], None
+    except Exception as error:  # noqa: BLE001 - reported as a source error
+        print(f"{RED}[ERROR] crt.sh failed: {error}{RESET}")
+        entries, error = [], str(error)
+    with _crtsh_cache_lock:
+        if len(_crtsh_cache) >= _CRTSH_CACHE_MAX_DOMAINS:
+            oldest = min(_crtsh_cache, key=lambda key: _crtsh_cache[key][0])
+            _crtsh_cache.pop(oldest, None)
+        _crtsh_cache[domain] = (now + _CRTSH_CACHE_TTL_SECONDS, entries, error)
+    return entries, error
+
+
 def get_crtsh_subdomains(domain):
     """
     Retrieves subdomains from crt.sh certificate transparency logs.
     """
-    print(f"{CYAN}[INFO] Querying crt.sh for {domain}...{RESET}")
-    url = "https://crt.sh/"
-    try:
-        r = requests.get(url, params={"q": f"%.{domain}", "output": "json"}, timeout=15)
-        if r.status_code == 200:
-            data = r.json()
-            subs = set()
-            for entry in data:
-                name = entry.get("name_value")
-                if name:
-                    for sub in name.split("\n"):
-                        if domain in sub:
-                            subs.add(sub.strip())
-            print(f"{GREEN}[SUCCESS] crt.sh found {len(subs)} subdomains.{RESET}")
-            return list(subs)
-        else:
-            print(f"{YELLOW}[WARN] crt.sh returned status {r.status_code}.{RESET}")
-            return []
-    except Exception as e:
-        print(f"{RED}[ERROR] crt.sh failed: {e}{RESET}")
-        return {"error": str(e)}
+    entries, error = _fetch_crtsh(domain)
+    if error:
+        return {"error": error}
+    subs = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("name_value")
+        if name:
+            for sub in str(name).split("\n"):
+                sub = sub.strip().casefold().rstrip(".")
+                bare = sub[2:] if sub.startswith("*.") else sub
+                if bare == domain or bare.endswith("." + domain):
+                    subs.add(sub)
+    print(f"{GREEN}[SUCCESS] crt.sh found {len(subs)} subdomains.{RESET}")
+    return sorted(subs)
+
+
+def get_crtsh_certificates(domain):
+    """Certificate-transparency certificates for the domain (allowlisted).
+
+    Only identity and validity metadata is kept; this is public CT log data,
+    not a statement that a certificate is currently deployed or trusted.
+    """
+    entries, error = _fetch_crtsh(domain)
+    if error:
+        return {"error": error}
+    certificates = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        names = set()
+        for candidate in str(entry.get("name_value") or "").split("\n"):
+            host = candidate.strip().casefold().rstrip(".")
+            bare = host[2:] if host.startswith("*.") else host
+            if host and (bare == domain or bare.endswith("." + domain)):
+                names.add(host)
+        common_name = str(entry.get("common_name") or "").strip()[:253]
+        if common_name:
+            host = common_name.casefold().rstrip(".")
+            bare = host[2:] if host.startswith("*.") else host
+            if bare == domain or bare.endswith("." + domain):
+                names.add(host)
+        certificate = {
+            "id": entry.get("id"),
+            "serial_number": str(entry.get("serial_number") or "")[:128],
+            "issuer_name": str(entry.get("issuer_name") or "")[:300],
+            "common_name": common_name,
+            "names": sorted(names),
+            "not_before": str(entry.get("not_before") or "")[:64],
+            "not_after": str(entry.get("not_after") or "")[:64],
+        }
+        if not names and not certificate["id"] and not certificate["serial_number"]:
+            continue
+        key = (str(certificate["id"]) if certificate["id"]
+               else certificate["serial_number"].casefold())
+        certificates.setdefault(key, certificate)
+    ordered = sorted(
+        certificates.values(),
+        key=lambda item: (item["not_after"], str(item["id"] or "")),
+        reverse=True,
+    )[:_CRTSH_MAX_CERTIFICATES]
+    print(f"{GREEN}[SUCCESS] crt.sh found {len(ordered)} certificates.{RESET}")
+    return ordered
 
 
 # --- PyHunter (Hunter.io) ---
@@ -122,6 +214,11 @@ def hunter_domain_search(domain):
     if not api_key:
         print(f"{RED}[ERROR] HUNTER_API_KEY not set in environment variables.{RESET}")
         return {"error": "HUNTER_API_KEY not set in environment variables."}
+    try:
+        from pyhunter import PyHunter  # optional extra [osint-tools]
+    except ImportError:
+        return {"error": "pyhunter not installed (optional extra [osint-tools]: "
+                         "pip install -r requirements-osint-tools.txt)."}
     hunter = PyHunter(api_key)
     try:
         results = hunter.domain_search(domain, limit=50)
@@ -212,7 +309,7 @@ def theharvester_search(domain, sources="all", limit=100, config_path=None):
                     "error": "theHarvester no generó el informe JSON.",
                     "warnings": warnings,
                 }
-            with open(output_file, "r", encoding="utf-8") as handle:
+            with open(output_file, encoding="utf-8") as handle:
                 data = json.load(handle)
 
         results = {
@@ -284,7 +381,11 @@ def shodan_scan(domain):
         print(f"{YELLOW}[WARN] SHODAN_API_KEY not set in environment variables.{RESET}")
         return {"error": "SHODAN_API_KEY not set in environment variables."}
     try:
-        from shodan import Shodan
+        try:
+            from shodan import Shodan  # optional extra [osint-tools]
+        except ImportError:
+            return {"error": "shodan not installed (optional extra [osint-tools]: "
+                             "pip install -r requirements-osint-tools.txt)."}
 
         ip = shodan_dns_resolve(domain, api_key)
         if not ip:
@@ -358,6 +459,7 @@ def analyze(domain, selected_sources=None, progress_callback=None, structured=Fa
         "dns": lambda: get_dns(domain),
         "subdomains_sublist3r": lambda: get_subdomains_sublist3r(domain),
         "subdomains_crtsh": lambda: get_crtsh_subdomains(domain),
+        "certificates_crtsh": lambda: get_crtsh_certificates(domain),
         "hunter": lambda: hunter_domain_search(domain),
         "theharvester": lambda: theharvester_search(domain),
         "wayback": lambda: get_wayback_snapshots(domain),

@@ -1,20 +1,14 @@
-"""Shared low-level PDF helpers and ReportLab exports."""
+"""Low-level PDF helpers; the shared report template is
+``osint.report_template`` (cover, contents, TLP banner/watermark,
+header/footer) and classification lives in ``osint.tlp``."""
 
-from datetime import datetime
-import os
-from pathlib import Path
 import re
 import unicodedata
 import uuid
+from datetime import datetime
+from pathlib import Path
 
-from reportlab.lib import colors
-from reportlab.lib.colors import HexColor
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.units import inch
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfgen import canvas
-from reportlab.platypus import Table, TableStyle
-
 
 col_widths = [90, 40, 40, 70, 70, 60, 100]
 

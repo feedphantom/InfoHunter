@@ -20,8 +20,11 @@ class NewsDashboardTests(unittest.TestCase):
 
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.sidebar.radio[0].label, "Sección")
-        self.assertEqual(len(app.sidebar.radio[0].options), 7)
+        # 9 sections: Historial (query history) and Importar CTI both landed.
+        self.assertEqual(len(app.sidebar.radio[0].options), 9)
         self.assertIn("🗺️ Mapa de víctimas", app.sidebar.radio[0].options)
+        self.assertIn("🕘 Historial", app.sidebar.radio[0].options)
+        self.assertIn("📥 Importar CTI", app.sidebar.radio[0].options)
         self.assertEqual(len(app.metric), 4)
 
     def test_public_exposure_section_renders_without_searching(self):
@@ -41,7 +44,8 @@ class NewsDashboardTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertIn("Guardar API keys", [button.label for button in app.button])
         provider_inputs = [item for item in app.text_input if str(item.key).startswith("api_key_input_")]
-        self.assertEqual(len(provider_inputs), 7)
+        self.assertEqual(len(provider_inputs), 8)
+        self.assertIn("api_key_input_ABUSECH_AUTH_KEY", [str(item.key) for item in provider_inputs])
         self.assertIn("Ruta del YAML de theHarvester", [item.label for item in app.text_input])
 
 

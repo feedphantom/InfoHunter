@@ -2,12 +2,11 @@
 
 import argparse
 
-import osint.tls  # Load the system CA store before importing request clients.
 from dotenv import load_dotenv
 
+import osint.tls  # noqa: F401  (side effect: system CA store)
 from osint import domain_analyzer, email_analyzer, report_generator, username_analyzer
 from osint.input_validation import validate_target
-
 
 BANNER = r"""
 
@@ -48,11 +47,48 @@ REPORTERS = {
 }
 
 
+def _report_domain_snapshot(target, results):
+    """Save the local domain snapshot and summarize the diff, if any."""
+    try:
+        from osint.domain_snapshots import record_snapshot
+
+        summary = record_snapshot(target, results)
+    except Exception as error:  # noqa: BLE001 - the analysis result stands
+        print(f"⚠️  Domain snapshot could not be saved ({type(error).__name__}).")
+        return
+    if not summary["saved"]:
+        if summary["reason"] == "no_comparable_data":
+            print("ℹ️  No domain snapshot saved: no comparable subdomains, "
+                  "DNS or certificates in this analysis.")
+        return
+    diff = summary["diff"]
+    if diff is None:
+        counts = summary["counts"]
+        print(f"💾 First local domain snapshot saved "
+              f"({counts['subdomains']} subdomains, "
+              f"{counts['certificates']} certificates). "
+              "The next analysis will show changes.")
+        return
+    dns_changes = sum(len(change["added"]) + len(change["removed"])
+                      for change in diff["dns"].values())
+    print(f"💾 Domain snapshot saved. Changes since {diff['previous_at']}: "
+          f"+{len(diff['subdomains']['added'])}/"
+          f"-{len(diff['subdomains']['removed'])} subdomains, "
+          f"{dns_changes} DNS record change(s), "
+          f"{len(diff['certificates']['new'])} new certificate(s), "
+          f"{len(diff['certificates']['expired'])} expired.")
+    if diff["not_comparable"]:
+        print("ℹ️  Not compared (missing in one analysis): "
+              + ", ".join(diff["not_comparable"]) + ".")
+
+
 def run_analysis(kind, value):
     """Validate, execute, and report through the shared CLI workflow."""
     target = validate_target(kind, value)
     results = ANALYZERS[kind](target)
     REPORTERS[kind](results, target)
+    if kind == "Dominio":
+        _report_domain_snapshot(target, results)
     return results
 
 

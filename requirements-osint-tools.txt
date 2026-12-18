@@ -1,0 +1,13 @@
+# Optional extra [osint-tools]: external OSINT tools and provider SDKs.
+# Without these, InfoHunter still runs; the affected sources report
+# "not installed" instead of failing. Holehe is deliberately NOT here:
+# it probes password-recovery flows, which is not passive, so the source
+# was removed (see README "Dependencies").
+Sublist3r==1.0
+pyhunter==1.7
+shodan==1.31.0
+intelx==0.8.1
+sherlock-project==0.16.2
+maigret==0.6.7
+# theHarvester current release requires Python 3.14; pinned upstream revision.
+theHarvester @ git+https://github.com/laramies/theHarvester.git@dcd906d3270ef9125753053c91177785b6c065a2 ; python_version >= "3.14"

@@ -49,13 +49,16 @@ class BreachDirectoryParserTests(unittest.TestCase):
         self.assertEqual(SourceResult.from_value("breachdirectory", result).state, SourceState.SUCCESS)
 
 
-class HoleheStatusTests(unittest.TestCase):
-    @patch("osint.email_analyzer.subprocess.run", side_effect=FileNotFoundError)
-    def test_missing_cli_is_reported_as_a_source_error(self, _run):
-        result = analyze_holehe("person@example.com")
+class HoleheRemovedTests(unittest.TestCase):
+    def test_holehe_is_removed_and_never_executes(self):
+        # Holehe probes password-recovery flows (not passive), so the
+        # source was removed; the stub must error without running tools.
+        with patch("subprocess.run") as run:
+            result = analyze_holehe("person@example.com")
+        run.assert_not_called()
         source_result = SourceResult.from_value("holehe", result)
         self.assertEqual(source_result.state, SourceState.ERROR)
-        self.assertIn("not installed", result[0])
+        self.assertIn("removed", result[0])
 
 
 if __name__ == "__main__":

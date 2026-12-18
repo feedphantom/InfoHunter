@@ -1,0 +1,3 @@
+# Dev-only tools: lint + coverage. Mirrors the [dev] extra in pyproject.toml.
+ruff==0.17.8
+coverage==7.18.0

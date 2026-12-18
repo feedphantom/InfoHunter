@@ -1,13 +1,8 @@
-from osint.config import get_api_key
-from osint.concurrency import run_sources
-from osint.tool_runner import require_tool
 
-import csv
-import glob
-import os
 import requests
-import subprocess
-import tempfile
+
+from osint.concurrency import run_sources
+from osint.config import get_api_key
 
 # ANSI color codes for colored output
 RESET = "\033[0m"
@@ -19,12 +14,9 @@ MAGENTA = "\033[35m"
 BOLD = "\033[1m"
 
 # Try to import intelxapi for Intelligence X integration
-try:
-    from intelxapi import intelx
+import importlib.util
 
-    INTELX_AVAILABLE = True
-except ImportError:
-    INTELX_AVAILABLE = False
+INTELX_AVAILABLE = importlib.util.find_spec("intelxapi") is not None
 
 
 # ---------- HIBP ----------
@@ -164,62 +156,17 @@ def parse_breachdirectory_response(email, response_json):
     }
 
 
-# ---------- Holehe ----------
-#
+# ---------- Holehe (removed) ----------
 def analyze_holehe(email):
-    """Run Holehe in an isolated temporary directory and parse its CSV output."""
-    print(f"\n{CYAN}[INFO] [Holehe] Checking services for {email}...{RESET}")
-    domains = []
-
-    try:
-        with tempfile.TemporaryDirectory(prefix="infohunter-holehe-") as temp_dir:
-            process = subprocess.run(
-                [require_tool("holehe"), "--csv", "--only-used", email],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                cwd=temp_dir,
-                check=False,
-            )
-            if process.returncode != 0:
-                detail = (process.stderr or process.stdout or "").strip()
-                print(
-                    f"{YELLOW}[WARNING] [Holehe] Command exited with "
-                    f"status {process.returncode}: {detail[:300]}{RESET}"
-                )
-
-            pattern = os.path.join(
-                temp_dir, f"holehe_*_{glob.escape(email)}_results.csv"
-            )
-            matching_files = glob.glob(pattern)
-            if not matching_files:
-                if process.returncode != 0:
-                    return [
-                        f"Error running Holehe: command exited with status {process.returncode}. "
-                        f"{detail[:300]}"
-                    ]
-                print(f"{YELLOW}[WARNING] [Holehe] CSV output file not found.{RESET}")
-                return []
-
-            csv_file = max(matching_files, key=os.path.getmtime)
-            with open(csv_file, newline="", encoding="utf-8") as handle:
-                reader = csv.DictReader(handle)
-                for row in reader:
-                    domain = row.get("domain") or row.get("Domain")
-                    if domain:
-                        domains.append(domain.strip())
-
-    except subprocess.TimeoutExpired:
-        print(f"{YELLOW}[WARNING] [Holehe] Search timed out after 120 seconds.{RESET}")
-        return ["Error running Holehe: search timed out after 120 seconds."]
-    except FileNotFoundError:
-        print(f"{YELLOW}[WARNING] [Holehe] CLI is not installed or not on PATH.{RESET}")
-        return ["Error running Holehe: CLI is not installed or not on PATH."]
-    except OSError as error:
-        print(f"{YELLOW}[WARNING] [Holehe] Could not read temporary output: {error}{RESET}")
-        return [f"Error running Holehe: could not read temporary output ({type(error).__name__})."]
-
-    return domains
+    """Holehe was removed: it probes password-recovery flows, which is not
+    passive OSINT and can trigger recovery emails to the target. The stub
+    stays so old callers/results fail explicitly instead of silently
+    running the tool; it never executes anything or touches the network.
+    """
+    del email
+    return ["Error running Holehe: source removed (not passive: it probes "
+            "password-recovery flows). / Fuente Holehe eliminada (no es "
+            "pasiva: sondea flujos de recuperación de contraseña)."]
 
 
 # ---------- Intelligence X ----------
@@ -290,12 +237,23 @@ def analyze(email, selected_sources=None, progress_callback=None, structured=Fal
     the legacy payload shape used by the CLI and report generators.
     """
     print(f"\n{BOLD}{MAGENTA}[START] OSINT email analysis for: {email}{RESET}")
+    from osint.identity_sources import (
+        disposable_domain,
+        email_dns,
+        github_email_search,
+        gravatar_profile,
+        openpgp_key,
+    )
     results = run_sources({
+        "gravatar_profile": lambda: gravatar_profile(email),
+        "openpgp_key": lambda: openpgp_key(email),
+        "github_email": lambda: github_email_search(email),
+        "disposable_domain": lambda: disposable_domain(email),
+        "email_dns": lambda: email_dns(email),
         "hibp": lambda: analyze_hibp(email),
         "breachdirectory": lambda: analyze_breachdirectory(email),
-        "holehe": lambda: analyze_holehe(email),
         "intelx": lambda: analyze_intelx(email),
-    }, max_workers=4, selected_sources=selected_sources, on_source_done=progress_callback, structured=structured)
+    }, max_workers=6, selected_sources=selected_sources, on_source_done=progress_callback, structured=structured)
     print(f"{BOLD}{MAGENTA}[END] Email analysis finished for: {email}{RESET}\n")
     results["email"] = email
     return results
@@ -343,10 +301,11 @@ def print_email_results(results):
     else:
         print(f"{YELLOW}  No leaks found.{RESET}")
 
-    # Holehe
-    print(f"\n{CYAN}🔹 [Holehe]{RESET}")
-    holehe = results.get("holehe", "")
-    print(holehe if holehe else f"{YELLOW}  No results or error.{RESET}")
+    # Legacy Holehe results (source removed; only shown if an old result
+    # dict still carries them).
+    if results.get("holehe"):
+        print(f"\n{CYAN}🔹 [Holehe · legacy]{RESET}")
+        print(results["holehe"])
 
     # Intelligence X
     print(f"\n{CYAN}🔹 [Intelligence X]{RESET}")

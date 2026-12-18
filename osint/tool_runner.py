@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import shutil
 import sys
 import sysconfig
-
+from pathlib import Path
 
 _WINDOWS = os.name == "nt"
 

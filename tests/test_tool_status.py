@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from osint.tool_status import harvester_key_file_status
 from osint.harvester_config import CONFIG_PATH_ENV
+from osint.tool_status import harvester_key_file_status
 
 
 class HarvesterKeyFileStatusTests(unittest.TestCase):

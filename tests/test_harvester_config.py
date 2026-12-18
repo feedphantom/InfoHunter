@@ -1,19 +1,24 @@
 import importlib.util
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import yaml
 
 from osint import domain_analyzer, harvester_config
 from osint.harvester_config import (
-    CONFIG_PATH_ENV, HarvesterConfigError, config_candidates, read_config,
-    resolve_config_path, subprocess_environment, update_config,
+    CONFIG_PATH_ENV,
+    HarvesterConfigError,
+    config_candidates,
+    read_config,
+    resolve_config_path,
+    subprocess_environment,
+    update_config,
 )
 
 

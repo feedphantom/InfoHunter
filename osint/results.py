@@ -1,11 +1,11 @@
 """Stable, UI-independent result contract for individual OSINT sources."""
 
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 
-class SourceState(str, Enum):
+class SourceState(StrEnum):
     SUCCESS = "success"
     EMPTY = "empty"
     PARTIAL = "partial"

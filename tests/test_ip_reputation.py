@@ -1,14 +1,16 @@
 """IP section tests use synthetic API values and a stubbed external adapter."""
-from contextlib import ExitStack
 import os
-from pathlib import Path
+import sys
 import tempfile
-from types import ModuleType
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock, patch
 
 from dotenv import dotenv_values
 from streamlit.testing.v1 import AppTest
+
 from hunter_common import make_bundle
 from osint.config import save_api_keys
 from osint.ip_reputation import public_ip
@@ -25,7 +27,16 @@ class IPReputationTests(unittest.TestCase):
         self.adapter = ModuleType("hunter_osint")
         self.adapter.render_enrichment = Mock()
         self.adapter.lookup_bundle = lambda finding: make_bundle("Hunter OSINT", [finding], [{"type": "ip", "value": "1.1.1.1"}])
-        self.stack.enter_context(patch.dict("sys.modules", {"hunter_osint": self.adapter}))
+        # Restore only this entry afterwards: patch.dict("sys.modules", ...)
+        # would also drop modules first imported during the test (numpy via
+        # st.dataframe), and numpy cannot be loaded twice in one process.
+        previous = sys.modules.get("hunter_osint")
+        sys.modules["hunter_osint"] = self.adapter
+        self.stack.callback(
+            lambda: sys.modules.pop("hunter_osint", None)
+            if previous is None
+            else sys.modules.__setitem__("hunter_osint", previous)
+        )
         self.index = self.stack.enter_context(patch("hunter_bridge.index_bundle"))
         self.handoff = self.stack.enter_context(patch("hunter_bridge.render_case_handoff"))
 
@@ -114,7 +125,7 @@ class IPReputationTests(unittest.TestCase):
         self.assertEqual(app.text_input(key="ip_reputation_target").value, "2606:4700:4700::1111")
         self.assertEqual(set(app.query_params), {"keep"})
         self.assertEqual(self.adapter.render_enrichment.call_args.args, (["2606:4700:4700::1111"],))
-        self.assertFalse(app.session_state.filtered_state.get("ip_reputation_results"))
+        self.assertFalse(app.session_state.get("ip_reputation_results"))
         self.index.assert_not_called()
         app.text_input(key="ip_reputation_target").set_value("8.8.8.8").run()
         self.assertFalse(app.exception)
@@ -127,7 +138,7 @@ class IPReputationTests(unittest.TestCase):
         app.query_params.update({"section": "ip-reputation", "ip": "http://127.0.0.1", "lang": "en", "keep": "fixture"})
         app.run()
         self.assertFalse(app.exception)
-        self.assertTrue(any("valid IPv4 or IPv6" in item.value for item in app.error))
+        self.assertTrue(any("valid IPv4 or IPv6" in item.value for item in app.markdown))
         self.assertEqual(app.text_input(key="ip_reputation_target").value, "")
         self.assertEqual(set(app.query_params), {"keep"})
         self.adapter.render_enrichment.assert_not_called()

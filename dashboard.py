@@ -1,28 +1,28 @@
 """Streamlit dashboard sections for InfoHunter."""
 
-from datetime import datetime
-from pathlib import Path
 import json
 import os
 import sqlite3
 import time
+from datetime import datetime
+from pathlib import Path
 
 import streamlit as st
 
-from osint.config import API_KEYS, Settings, save_api_keys
-from osint.results import SourceResult
+from i18n import translate as tr
 from osint import domain_analyzer, email_analyzer, report_generator, username_analyzer
+from osint.config import API_KEYS, Settings, save_api_keys
 from osint.input_validation import validate_target
 from osint.news import (
     fetch_public_advisory_feeds,
     filter_public_advisories,
     search_news,
 )
-from osint.result_status import source_status
-from osint.tool_status import harvester_key_file_status, optional_tool_status
 from osint.ransomwhere import fetch_recent_victims, search_recent_victims
-from i18n import translate as tr
-
+from osint.result_status import source_status
+from osint.results import SourceResult
+from osint.tlp import DEFAULT_TLP, TLP_LEVELS
+from osint.tool_status import harvester_key_file_status, optional_tool_status
 
 ROOT_DIR = Path(__file__).resolve().parent
 REPORTS_DIR = ROOT_DIR / "reports"
@@ -89,21 +89,25 @@ SOURCE_OPTIONS = {
     "Dominio": [
         "google_doh",
         "whois", "dns", "subdomains_sublist3r", "subdomains_crtsh",
-        "hunter", "theharvester", "wayback", "shodan", "virustotal",
+        "certificates_crtsh", "hunter", "theharvester", "wayback",
+        "shodan", "virustotal",
     ],
-    "Email": ["hibp", "breachdirectory", "holehe", "intelx"],
-    "Usuario": ["github_profile", "sherlock_profiles", "maigret_profiles"],
+    "Email": ["gravatar_profile", "openpgp_key", "github_email", "disposable_domain",
+              "email_dns", "hibp", "breachdirectory", "intelx"],
+    "Usuario": ["github_profile", "gitlab_profile", "keybase_profile",
+                "whatsmyname_profiles", "sherlock_profiles", "maigret_profiles"],
 }
 METADATA_KEYS = {"email", "username", "domain"}
 
 
-def _create_pdf(kind: str, target: str, result: dict, language: str = "es") -> str:
+def _create_pdf(kind: str, target: str, result: dict, language: str = "es", tlp: str | None = None, consulted_at: str | None = None) -> str:
     if kind == "Usuario":
         return report_generator.generate_osint_pdf_username(
             target,
             result.get("sherlock_profiles", []),
             result.get("maigret_profiles", []),
-            output_dir=str(REPORTS_DIR),
+            output_dir=str(REPORTS_DIR), language=language, tlp=tlp,
+            consulted_at=consulted_at,
         )
     if kind == "Email":
         return report_generator.generate_osint_pdf_email(
@@ -112,7 +116,8 @@ def _create_pdf(kind: str, target: str, result: dict, language: str = "es") -> s
             result.get("breachdirectory", {}),
             result.get("holehe", []),
             result.get("intelx", {}),
-            output_dir=str(REPORTS_DIR),
+            output_dir=str(REPORTS_DIR), language=language, tlp=tlp,
+            consulted_at=consulted_at,
         )
     return report_generator.generate_osint_pdf_domain(
         target,
@@ -126,7 +131,7 @@ def _create_pdf(kind: str, target: str, result: dict, language: str = "es") -> s
         result.get("shodan", {}),
         result.get("virustotal", {}),
         output_dir=str(REPORTS_DIR),
-        language=language,
+        language=language, tlp=tlp, consulted_at=consulted_at,
     )
 
 
@@ -156,6 +161,90 @@ def _render_source_details(source: str, value) -> None:
             st.write(value)
 
 
+def _snapshot_lines(values, limit=50):
+    lines = [f"- `{value}`" for value in values[:limit]]
+    if len(values) > limit:
+        lines.append(tr("y {count} más").format(count=len(values) - limit))
+    return lines
+
+
+def _render_domain_snapshot(snapshot_info) -> None:
+    """Show the local snapshot diff captured when this analysis ran."""
+    if not isinstance(snapshot_info, dict):
+        return
+    st.markdown(f"#### {tr('Cambios desde el último análisis')}")
+    if not snapshot_info.get("saved"):
+        reason = snapshot_info.get("reason")
+        if reason == "disabled":
+            st.caption(tr("Los snapshots locales de dominio están desactivados (INFOHUNTER_DOMAIN_SNAPSHOTS=0)."))
+        elif reason == "no_comparable_data":
+            st.caption(tr("No se guardó snapshot: este análisis no produjo subdominios, DNS ni certificados comparables."))
+        else:
+            st.warning(tr("No se pudo guardar el snapshot local de dominio; el resultado sigue disponible."))
+        return
+    diff = snapshot_info.get("diff")
+    if not diff:
+        counts = snapshot_info.get("counts") or {}
+        st.info(tr("Primer snapshot local guardado para este dominio ({subdomains} subdominios, {certificates} certificados). El próximo análisis mostrará los cambios.").format(
+            subdomains=counts.get("subdomains", 0),
+            certificates=counts.get("certificates", 0),
+        ))
+        return
+    st.caption(tr("Comparado con el snapshot del {date}. Solo se comparan las secciones disponibles en ambos análisis.").format(
+        date=diff.get("previous_at") or snapshot_info.get("previous_at") or ""))
+    if diff.get("not_comparable"):
+        st.caption(tr("Sin comparar por falta de datos en uno de los análisis: {sections}.").format(
+            sections=", ".join(diff["not_comparable"])))
+    if any((diff.get("source_sets_differ") or {}).values()):
+        st.caption(tr("Ojo: las fuentes seleccionadas difieren entre análisis; parte del cambio puede deberse a la selección, no al dominio."))
+    if not diff.get("has_changes"):
+        st.success(tr("Sin cambios en subdominios, DNS ni certificados desde el último análisis."))
+        return
+    subdomains = diff.get("subdomains") or {}
+    if subdomains.get("added") or subdomains.get("removed"):
+        st.markdown(f"**{tr('Subdominios')}**")
+        if subdomains.get("added"):
+            st.markdown(tr("Nuevos ({count}):").format(count=len(subdomains["added"])))
+            st.markdown("\n".join(_snapshot_lines(subdomains["added"])))
+        if subdomains.get("removed"):
+            st.markdown(tr("Ya no aparecen ({count}):").format(count=len(subdomains["removed"])))
+            st.markdown("\n".join(_snapshot_lines(subdomains["removed"])))
+    dns_changes = diff.get("dns") or {}
+    if dns_changes:
+        st.markdown(f"**{tr('Registros DNS cambiados')}**")
+        for record_type, change in dns_changes.items():
+            st.markdown(f"**{record_type}**")
+            for value in change.get("added", [])[:50]:
+                st.markdown(f"- `+ {value}`")
+            for value in change.get("removed", [])[:50]:
+                st.markdown(f"- `- {value}`")
+    certificates = diff.get("certificates") or {}
+
+    def certificate_label(certificate):
+        names = ", ".join(certificate.get("names") or []) or certificate.get("common_name") or ""
+        return tr("{names} · caduca {date} · {issuer}").format(
+            names=names, date=certificate.get("not_after") or "",
+            issuer=certificate.get("issuer_name") or "")
+
+    if certificates.get("new") or certificates.get("expired") or certificates.get("removed"):
+        st.markdown(f"**{tr('Certificados (crt.sh)')}**")
+        if certificates.get("new"):
+            st.markdown(tr("Nuevos ({count}):").format(count=len(certificates["new"])))
+            st.markdown("\n".join(_snapshot_lines(
+                [certificate_label(item) for item in certificates["new"]])))
+        if certificates.get("expired"):
+            st.markdown(tr("Caducados desde el último análisis ({count}):").format(
+                count=len(certificates["expired"])))
+            st.markdown("\n".join(_snapshot_lines(
+                [certificate_label(item) for item in certificates["expired"]])))
+        if certificates.get("removed"):
+            st.markdown(tr("Ya no aparecen ({count}):").format(
+                count=len(certificates["removed"])))
+            st.markdown("\n".join(_snapshot_lines(
+                [certificate_label(item) for item in certificates["removed"]])))
+    st.caption(tr("Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real del dominio."))
+
+
 def render_analysis_tab() -> None:
     st.subheader(tr("Nuevo análisis"))
     with st.form("analysis_form"):
@@ -171,10 +260,12 @@ def render_analysis_tab() -> None:
         selected_sources = st.multiselect(
             tr("Fuentes"),
             options=SOURCE_OPTIONS[kind],
-            default=SOURCE_OPTIONS[kind],
+            default=[source for source in SOURCE_OPTIONS[kind]
+                     if source != "whatsmyname_profiles"],
             key=f"analysis_sources_{kind}",
             help=tr("Solo se consultarán las fuentes seleccionadas."),
         )
+        st.caption(tr('Sin clave: GitHub/GitLab/Keybase reciben el username; Gravatar solo el hash MD5 del correo (nunca en claro); keys.openpgp.org y la búsqueda de GitHub reciben el correo; los dominios desechables se comparan en local contra una lista descargada y MX/SPF/DMARC solo envía el dominio. WhatsMyName (no seleccionado por defecto) envía el username como página de perfil a hasta 150 sitios del dataset público, con concurrencia acotada; no registra cuentas ni dispara recuperaciones. Un username coincidente no prueba identidad.'))
         submitted = st.form_submit_button(tr("🔍 Analizar"), type="primary")
 
     if submitted:
@@ -191,6 +282,10 @@ def render_analysis_tab() -> None:
                 st.session_state.pop("generated_pdf", None)
             else:
                 try:
+                    # Cross-enrichment is captured before analysis/indexing so
+                    # this run's own findings never count as prior mentions.
+                    from hunter_bridge import find_prior_mentions
+                    prior_mentions = find_prior_mentions(normalized_target)
                     started_at = datetime.now().astimezone()
                     started_clock = time.perf_counter()
                     with st.status(tr("Consultando las fuentes seleccionadas…"), expanded=True) as progress:
@@ -211,12 +306,36 @@ def render_analysis_tab() -> None:
                             structured=True,
                         )
                         progress.update(label=tr("Análisis finalizado"), state="complete")
+                    # Snapshot once, when the analysis runs: reruns must not
+                    # append duplicates or diff the analysis against itself.
+                    # Local, deletable query history for every kind
+                    # (domain snapshots below stay the detailed view).
+                    query_history = None
+                    try:
+                        from osint.query_history import record_query
+                        query_history = record_query(
+                            kind, normalized_target, result,
+                            selected_sources=list(selected_sources))
+                    except Exception as error:  # noqa: BLE001
+                        query_history = {"saved": False, "reason": "error",
+                                         "error": type(error).__name__}
+                    domain_snapshot = None
+                    if kind == "Dominio":
+                        try:
+                            from osint.domain_snapshots import record_snapshot
+                            domain_snapshot = record_snapshot(normalized_target, result)
+                        except Exception as error:  # noqa: BLE001 - keep result usable
+                            domain_snapshot = {"saved": False, "reason": "error",
+                                               "error": type(error).__name__}
                     st.session_state["analysis_result"] = {
                         "kind": kind,
                         "target": normalized_target,
                         "selected_sources": list(selected_sources),
                         "result": result,
                         "started_at": started_at.isoformat(timespec="seconds"),
+                        "cross_enrichment": prior_mentions,
+                        "domain_snapshot": domain_snapshot,
+                        "query_history": query_history,
                         "duration_seconds": round(time.perf_counter() - started_clock, 1),
                     }
                     st.session_state.pop("generated_pdf", None)
@@ -266,6 +385,25 @@ def render_analysis_tab() -> None:
             message = tr("{count} fuente(s) requieren atención. Sus detalles aparecen abiertos debajo.").format(count=problem_count)
             st.warning(message)
 
+        export_tlp = st.selectbox(
+            tr("Clasificación TLP de la exportación"), TLP_LEVELS,
+            index=TLP_LEVELS.index(DEFAULT_TLP), key="analysis_export_tlp",
+            help=tr("Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado."))
+        from hunter_bridge import find_prior_mentions, render_prior_mentions
+        from osint.bundles import analysis_bundle
+        bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"), tlp=export_tlp)
+        mentions = saved.get("cross_enrichment")
+        if mentions is None:  # Result saved before cross-enrichment existed.
+            mentions = find_prior_mentions(
+                normalized_target,
+                exclude={("InfoHunter", finding["id"]) for finding in bundle.get("findings", [])},
+            )
+        render_prior_mentions(normalized_target, mentions,
+                              language=st.session_state.get("ui_language", "es"))
+        if kind == "Dominio":
+            _render_domain_snapshot(saved.get("domain_snapshot"))
+        _render_query_history_summary(saved.get("query_history"))
+
         st.dataframe(
             [{tr("Fuente"): source, tr("Estado"): tr(statuses[source])} for source in source_values],
             hide_index=True,
@@ -278,9 +416,7 @@ def render_analysis_tab() -> None:
         for source, value in source_values.items():
             _render_source_details(source, value)
 
-        from osint.bundles import analysis_bundle
         from hunter_bridge import index_bundle, render_case_handoff
-        bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"))
         if bundle.get("findings"):
             try:
                 index_bundle(bundle)
@@ -288,16 +424,17 @@ def render_analysis_tab() -> None:
                 st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
             render_case_handoff(bundle, key="infohunter_analysis", language=st.session_state.get("ui_language", "es"))
             st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-osint.hunter.json", mime="application/json", key="analysis_bundle_download")
+            from osint.stix_export import export_stix
+            st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle, tlp=export_tlp), file_name="infohunter-osint.stix.json", mime="application/stix+json", key="analysis_stix_download")
+            st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
 
-        report_language = "en"
-        if kind == "Dominio":
-            language_label = st.selectbox(
-                tr("Idioma del informe PDF"),
-                ["es", "en"],
-                format_func=lambda value: "Español" if value == "es" else "English",
-                key="domain_report_language",
-            )
-            report_language = language_label
+        report_language = st.selectbox(
+            tr("Idioma del informe PDF"),
+            ["es", "en"],
+            index=0 if st.session_state.get("ui_language", "es") == "es" else 1,
+            format_func=lambda value: "Español" if value == "es" else "English",
+            key="report_language",
+        )
 
         if st.button(tr("Crear informe PDF local"), key="create_pdf"):
             try:
@@ -306,10 +443,12 @@ def render_analysis_tab() -> None:
                     for source, value in result.items()
                 }
                 pdf_path = _create_pdf(
-                    kind, normalized_target, legacy_result, language=report_language
+                    kind, normalized_target, legacy_result,
+                    language=report_language, tlp=export_tlp,
+                    consulted_at=saved.get("started_at"),
                 )
                 st.session_state["generated_pdf"] = {
-                    "analysis_key": (kind, normalized_target, report_language),
+                    "analysis_key": (kind, normalized_target, report_language, export_tlp),
                     "path": pdf_path,
                 }
                 st.success(tr("Informe generado."))
@@ -319,7 +458,7 @@ def render_analysis_tab() -> None:
         generated_pdf = st.session_state.get("generated_pdf")
         if (
             generated_pdf
-            and generated_pdf.get("analysis_key") == (kind, normalized_target, report_language)
+            and generated_pdf.get("analysis_key") == (kind, normalized_target, report_language, export_tlp)
             and Path(generated_pdf["path"]).is_file()
         ):
             pdf_path = Path(generated_pdf["path"])
@@ -336,10 +475,137 @@ def render_analysis_tab() -> None:
         st.info(tr("Los resultados aparecerán aquí después de ejecutar un análisis."))
 
 
+def _render_query_history_summary(history_info) -> None:
+    if not isinstance(history_info, dict):
+        return
+    if not history_info.get("saved"):
+        if history_info.get("reason") == "disabled":
+            st.caption(tr("El historial local de consultas está desactivado (INFOHUNTER_QUERY_HISTORY=0)."))
+        elif history_info.get("reason") == "error":
+            st.warning(tr("No se pudo guardar la consulta en el historial local; el resultado sigue disponible."))
+        return
+    diff = history_info.get("diff")
+    if not diff:
+        st.caption(tr("Consulta guardada en el historial local. El próximo análisis del mismo indicador mostrará los cambios; puedes borrarla en Historial."))
+        return
+    if not diff.get("has_changes"):
+        st.caption(tr("Sin cambios frente a la consulta anterior del historial local ({date}).").format(date=diff.get("previous_at") or ""))
+        return
+    added = sum(len(v["added"]) for v in diff["per_source"].values())
+    removed = sum(len(v["removed"]) for v in diff["per_source"].values())
+    st.info(tr("Cambios frente a la consulta anterior ({date}): {added} dato(s) nuevos y {removed} que ya no aparecen. Detalle y borrado en Historial.").format(
+        date=diff.get("previous_at") or "", added=added, removed=removed))
+
+
+def render_history_tab() -> None:
+    """Recent local queries: compare two entries, delete entries/history."""
+    st.subheader(tr("Historial local de consultas"))
+    st.caption(tr(
+        "Consultas recientes de dominio, correo, usuario e IP guardadas "
+        "solo en este equipo (hechos acotados por fuente, sin claves). "
+        "Puedes comparar dos análisis del mismo indicador y borrar una "
+        "consulta, un indicador o todo el historial. Un cambio refleja lo "
+        "que devolvieron las fuentes seleccionadas; una coincidencia de "
+        "usuario o correo no prueba identidad."))
+    from osint.query_history import (
+        clear_history, compare_entries, delete_entry, delete_indicator,
+        list_entries,
+    )
+    try:
+        entries = list_entries(limit=200)
+    except Exception as error:  # noqa: BLE001
+        st.warning(tr("No se pudo leer el historial local ({error}).").format(error=type(error).__name__))
+        return
+    if not entries:
+        st.info(tr("Todavía no hay consultas en el historial local."))
+        return
+    kind_labels = {"domain": tr("Dominio"), "email": tr("Email"),
+                   "username": tr("Usuario"), "ip": "IP"}
+    st.dataframe(
+        [{tr("Fecha"): entry.get("observed_at", ""),
+          tr("Tipo"): kind_labels.get(entry.get("kind"), entry.get("kind")),
+          tr("Indicador"): entry.get("target", ""),
+          tr("Fuentes"): ", ".join(sorted((entry.get("sources") or {}).keys())),
+          tr("Datos"): entry.get("fact_count", 0)}
+         for entry in entries],
+        hide_index=True, width="stretch")
+    by_id = {entry["id"]: entry for entry in entries}
+
+    def entry_label(entry_id):
+        entry = by_id[entry_id]
+        return (f"{entry.get('observed_at', '')} · "
+                f"{kind_labels.get(entry.get('kind'), entry.get('kind'))} · "
+                f"{entry.get('target', '')}")
+
+    st.markdown(f"#### {tr('Comparar dos consultas')}")
+    indicators = {}
+    for entry in entries:
+        indicators.setdefault((entry.get("kind"), entry.get("target")),
+                              []).append(entry)
+    comparable = {key: value for key, value in indicators.items()
+                  if len(value) >= 2}
+    if not comparable:
+        st.caption(tr("Analiza dos veces el mismo indicador para poder comparar."))
+    else:
+        choice = st.selectbox(
+            tr("Indicador"), list(comparable),
+            format_func=lambda key: f"{kind_labels.get(key[0], key[0])} · {key[1]}",
+            key="history_indicator")
+        options = [entry["id"] for entry in comparable[choice]]
+        col_a, col_b = st.columns(2)
+        first = col_a.selectbox(tr("Consulta anterior"), options,
+                                index=min(1, len(options) - 1),
+                                format_func=entry_label,
+                                key="history_first")
+        second = col_b.selectbox(tr("Consulta posterior"), options,
+                                 index=0, format_func=entry_label,
+                                 key="history_second")
+        if first == second:
+            st.caption(tr("Elige dos consultas distintas."))
+        else:
+            older, newer = sorted(
+                (by_id[first], by_id[second]),
+                key=lambda entry: entry.get("observed_at", ""))
+            diff = compare_entries(older, newer)
+            if diff["source_sets_differ"]:
+                st.warning(tr("Las fuentes seleccionadas difieren entre consultas; parte del cambio puede deberse a la selección. Las fuentes presentes en una sola consulta no se comparan."))
+            if not diff["has_changes"]:
+                st.success(tr("Sin cambios en las fuentes comparables."))
+            for source, changes in diff["per_source"].items():
+                with st.expander(source):
+                    if changes["added"]:
+                        st.markdown(tr("Nuevos ({count}):").format(count=len(changes["added"])))
+                        st.markdown("\n".join(_snapshot_lines(changes["added"])))
+                    if changes["removed"]:
+                        st.markdown(tr("Ya no aparecen ({count}):").format(count=len(changes["removed"])))
+                        st.markdown("\n".join(_snapshot_lines(changes["removed"])))
+            st.caption(tr("Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real."))
+    st.markdown(f"#### {tr('Borrar historial')}")
+    selected = st.selectbox(tr("Consulta"), list(by_id),
+                            format_func=entry_label, key="history_delete")
+    col_a, col_b, col_c = st.columns(3)
+    if col_a.button(tr("Borrar esta consulta"), key="history_delete_one"):
+        if delete_entry(selected):
+            st.success(tr("Consulta borrada del historial local."))
+            st.rerun()
+    entry = by_id[selected]
+    if col_b.button(tr("Borrar este indicador"), key="history_delete_indicator"):
+        if delete_indicator(entry.get("kind"), entry.get("target")):
+            st.success(tr("Historial del indicador borrado."))
+            st.rerun()
+    confirm = st.checkbox(tr("Confirmo borrar todo el historial local"),
+                          key="history_clear_confirm")
+    if col_c.button(tr("Borrar todo"), key="history_clear",
+                    disabled=not confirm):
+        removed = clear_history()
+        st.success(tr("Historial local borrado ({count} archivo(s)).").format(count=removed))
+        st.rerun()
+
+
 def render_configuration_tab() -> None:
     st.subheader(tr("Configuración de fuentes y API keys"))
     from osint.public_sources import PUBLIC_SOURCE_CATALOG
-    st.caption(tr("Fuentes públicas sin clave: se consultan al analizar y envían únicamente el dominio o usuario indicado al proveedor."))
+    st.caption(tr("Fuentes públicas sin clave: se consultan al analizar; cada una recibe solo el dato indicado en Análisis (dominio, username, correo o su hash, según la fuente)."))
     for source in PUBLIC_SOURCE_CATALOG.values():
         st.link_button(source["name"] + " · " + tr("Documentación"), source["documentation"])
     st.write(tr("Añade o actualiza claves aquí. Se guardan en el archivo .env local, ignorado por Git; los campos nunca muestran los valores guardados. Déjalos vacíos para conservarlos."))
@@ -463,6 +729,64 @@ def render_reports_tab() -> None:
                     st.rerun()
                 except (OSError, ValueError) as error:
                     st.error(tr("No se pudo eliminar el informe ({error}).").format(error=type(error).__name__))
+
+
+def render_cti_import_tab() -> None:
+    """Preview a third-party STIX 2.1 / MISP file as an unverified bundle."""
+    st.subheader(tr("Importar STIX 2.1 / MISP"))
+    st.caption(tr("Lee un bundle STIX 2.1 o un evento MISP de terceros en local (máximo 10 MB) y lo convierte a hunter.bundle/v1 para revisarlo o enviarlo a un expediente de CaseHunter. Todo entra sin verificar y con confianza sin valorar, diga lo que diga el archivo: la confianza STIX y los to_ids/distribución MISP solo quedan como procedencia. Se redactan rutas locales y valores con pinta de credencial; no se descargan URLs, no se importan adjuntos MISP y ningún nombre de actor o malware se convierte en atribución."))
+    upload = st.file_uploader(
+        tr("Archivo STIX 2.1 o MISP (JSON) · máximo 10 MB"),
+        type=["json"], key="cti_import_upload")
+    if upload is None:
+        return
+    raw = upload.getvalue()
+    if len(raw) > 10 * 1024 * 1024:
+        st.error(tr("El archivo supera 10 MB."))
+        return
+    from osint.cti_import import parse_cti_import
+    try:
+        imported = parse_cti_import(raw, upload.name)
+    except ValueError as error:
+        st.error(str(error))
+        return
+    bundle, stats = imported["bundle"], imported["stats"]
+    st.caption(tr("Formato detectado: {format} · {objects} objetos/atributos · {findings} hallazgos · {entities} entidades · {redactions} redacciones").format(
+        format=imported["format"], objects=stats["objects"],
+        findings=stats["findings"], entities=stats["entities"],
+        redactions=stats["redactions"]))
+    if stats["skipped"]:
+        st.caption(tr("Omitidos: {skipped}").format(skipped=stats["skipped"]))
+    for warning in imported["warnings"]:
+        st.warning(warning)
+    if bundle.get("entities"):
+        st.dataframe(
+            [{tr("Tipo"): entity["type"], tr("Valor"): entity["value"],
+              tr("Etiqueta / procedencia"): entity.get("label", "")}
+             for entity in bundle["entities"][:200]],
+            hide_index=True, width="stretch")
+    if bundle.get("findings"):
+        st.dataframe(
+            [{tr("Título"): finding["title"], tr("Fuente"): finding["source"],
+              tr("Observado"): finding["observed_at"],
+              tr("Entidades"): "; ".join(finding["entity_values"][:5])}
+             for finding in bundle["findings"][:200]],
+            hide_index=True, width="stretch")
+    st.warning(tr("Previsualización sin verificar: revisa la procedencia de cada hallazgo antes de enviarlo a un expediente o actuar sobre un indicador."))
+    from hunter_bridge import index_bundle, render_case_handoff
+    if bundle.get("findings"):
+        try:
+            index_bundle(bundle)
+        except (OSError, ValueError, sqlite3.Error):
+            st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
+        render_case_handoff(bundle, key="infohunter_cti_import",
+                            language=st.session_state.get("ui_language", "es"))
+    st.download_button(
+        tr("Descargar hunter.bundle/v1"),
+        json.dumps(bundle, ensure_ascii=False, indent=2),
+        file_name="infohunter-cti-import.hunter.json",
+        mime="application/json", key="cti_import_bundle_download")
+
 
 
 def render_news_tab() -> None:
@@ -589,9 +913,13 @@ def render_public_exposure_tab() -> None:
     ransomware = result.get("ransomwhere", {})
     ransomware_items = ransomware.get("items", [])
     articles = result.get("articles", [])
-    from osint.bundles import exposure_bundle
+    export_tlp = st.selectbox(
+        tr("Clasificación TLP de la exportación"), TLP_LEVELS,
+        index=TLP_LEVELS.index(DEFAULT_TLP), key="exposure_export_tlp",
+        help=tr("Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado."))
     from hunter_bridge import index_bundle, render_case_handoff
-    bundle = exposure_bundle(result)
+    from osint.bundles import exposure_bundle
+    bundle = exposure_bundle(result, tlp=export_tlp)
     if bundle.get("findings"):
         try:
             index_bundle(bundle)
@@ -599,6 +927,9 @@ def render_public_exposure_tab() -> None:
             st.warning(tr("No se pudo actualizar el índice compartido; el resultado sigue disponible."))
         render_case_handoff(bundle, key="infohunter_public_exposure", language=st.session_state.get("ui_language", "es"))
         st.download_button(tr("Descargar hunter.bundle/v1"), json.dumps(bundle, ensure_ascii=False, indent=2), file_name="infohunter-exposicion.hunter.json", mime="application/json", key="exposure_bundle_download")
+        from osint.stix_export import export_stix
+        st.download_button(tr("Descargar STIX 2.1"), export_stix(bundle, tlp=export_tlp), file_name="infohunter-exposicion.stix.json", mime="application/stix+json", key="exposure_stix_download")
+        st.caption(tr("STIX 2.1 para herramientas CTI: identidad, informe, observables e indicadores de tipo «unknown» sin afirmar que sean maliciosos; todos los hallazgos quedan etiquetados como sin verificar, sin atribución automática ni claves de proveedor."))
     metric_cols = st.columns(3)
     metric_cols[0].metric(tr("Avisos oficiales coincidentes"), len(official_items))
     metric_cols[1].metric(tr("Reclamaciones ransomware"), len(ransomware_items))

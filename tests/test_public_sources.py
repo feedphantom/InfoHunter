@@ -2,9 +2,9 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-from osint.public_sources import google_doh, github_profile, _json_get
-from osint.results import SourceResult, SourceState
 from osint.bundles import analysis_bundle, exposure_bundle
+from osint.public_sources import _json_get, github_profile, google_doh
+from osint.results import SourceResult, SourceState
 
 
 class PublicSourceTests(unittest.TestCase):
