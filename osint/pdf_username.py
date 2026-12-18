@@ -1,179 +1,113 @@
-"""Username PDF report renderer."""
-from osint.pdf_common import (
-    HexColor,
-    _fit_pdf_line,
-    _report_path,
-    canvas,
-    datetime,
-    inch,
-    letter,
-)
+"""Username PDF report on the shared Hunter template.
+
+Profile matches are unverified leads: the same handle on a site does
+not establish that it belongs to the same person.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, Spacer
+
+from osint.pdf_common import _report_path
+from osint.report_template import (build_report_pdf, bullets, data_table,
+                                  esc, styles, warning_box)
+from osint.tlp import normalize_tlp, tlp_guidance
+
+_MAX_ROWS = 200
 
 
-def generate_osint_pdf_username(
-    username, sherlock_results, maigret_results, output_dir="reports"
-):
-    """
-    Generate a colorful, structured PDF OSINT report for a given username.
-    Includes Sherlock and Maigret results, executive summary, and analyst recommendations.
-    The PDF is saved as reports/<username>.pdf.
-    """
-    pdf_filename = str(_report_path(output_dir, username))
-    page_width, page_height = letter
-    title = "OSINT Username Analysis Report"
-    header_text = "InfoHunter"
-    date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+def _urls(results) -> list[str]:
+    values = []
+    for item in results or []:
+        if isinstance(item, dict):
+            values.append(str(item.get("url") or item.get("link")
+                              or item.get("site") or item))
+        else:
+            values.append(str(item))
+    return values
 
-    c = canvas.Canvas(pdf_filename, pagesize=letter)
-    page_num = 1
 
-    def add_header_footer():
-        # Header: InfoHunter at the top right in blue
-        c.setFont("Helvetica-Bold", 10)
-        c.setFillColor(HexColor("#1F4E79"))
-        c.drawRightString(page_width - inch / 2, page_height - 0.5 * inch, header_text)
-        # Footer: page number bottom right in gray
-        c.setFont("Helvetica", 9)
-        c.setFillColor(HexColor("#666666"))
-        c.drawRightString(page_width - inch / 2, 0.5 * inch, f"Page {page_num}")
+def generate_osint_pdf_username(username, sherlock_results, maigret_results,
+                                output_dir="reports", language="es",
+                                tlp=None, consulted_at=None):
+    """Generate the username report PDF and return its path."""
+    lang = "es" if language == "es" else "en"
+    level = normalize_tlp(tlp)
+    generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    consulted = consulted_at or generated
+    st = styles()
 
-    def add_title():
-        c.setFont("Helvetica-Bold", 26)
-        c.setFillColor(HexColor("#0B3D91"))
-        c.drawCentredString(page_width / 2, page_height - inch, title)
-        c.setFont("Helvetica", 12)
-        c.setFillColor(HexColor("#000000"))
-        c.drawRightString(
-            page_width - inch / 2, page_height - inch - 20, f"Date: {date_str}"
-        )
+    def tr(es, en):
+        return es if lang == "es" else en
 
-    def add_section_title(text, y_pos, color=HexColor("#0B5394")):
-        c.setFont("Helvetica-Bold", 16)
-        c.setFillColor(color)
-        c.drawString(inch, y_pos, text)
+    sherlock = _urls(sherlock_results)
+    maigret = _urls(maigret_results)
 
-    def add_text(text, y_pos, color=HexColor("#000000")):
-        c.setFont("Helvetica", 12)
-        c.setFillColor(color)
-        c.drawString(inch + 10, y_pos, _fit_pdf_line(text, "Helvetica", 12, page_width - inch - (inch + 10)))
+    def listing(values):
+        return [data_table(
+            [tr("Perfil comunicado", "Reported profile")],
+            [[esc(value[:400])] for value in values[:_MAX_ROWS]],
+            [170 * mm], st,
+            empty_text=esc(tr("Sin perfiles comunicados.",
+                              "No profiles reported.")))]
 
-    def add_executive_summary(y_pos):
-        # Executive summary following OSINT best practices[3][5]
-        summary = [
-            "Executive Summary:",
-            f"- Username analyzed: {username}",
-            f"- Sherlock profiles found: {len(sherlock_results)}",
-            f"- Maigret profiles found: {len(maigret_results)}",
-            "- See recommendations at the end of the report.",
-        ]
-        c.setFont("Helvetica-Bold", 14)
-        c.setFillColor(HexColor("#2874A6"))
-        c.drawString(inch, y_pos, summary[0])
-        y_pos -= 16
-        c.setFont("Helvetica", 12)
-        c.setFillColor(HexColor("#000000"))
-        for line in summary[1:]:
-            c.drawString(inch + 10, y_pos, line)
-            y_pos -= 14
-        return y_pos
+    summary = [
+        warning_box(esc(tr(
+            "(!) Sin verificar: que un alias exista en un sitio no "
+            "demuestra que pertenezca a la misma persona. Verifica "
+            "manualmente antes de atribuir nada.",
+            "(!) Unverified: a handle existing on a site does not prove "
+            "it belongs to the same person. Verify manually before "
+            "attributing anything.")), st),
+        Spacer(1, 3 * mm),
+        data_table(
+            [tr("Fuente", "Source"), tr("Perfiles", "Profiles")],
+            [[esc("Sherlock"), esc(len(sherlock))],
+             [esc("Maigret"), esc(len(maigret))]],
+            [85 * mm, 85 * mm], st),
+        Paragraph(esc(f"{tr('Usuario analizado', 'Username analysed')}: "
+                      f"{username}"), st["muted"]),
+    ]
+    sources = [data_table(
+        [tr("Fuente", "Source"), tr("Consultada", "Consulted")],
+        [[esc("Sherlock"), esc(consulted)],
+         [esc("Maigret"), esc(consulted)]],
+        [85 * mm, 85 * mm], st)]
+    limitations = [bullets([esc(text) for text in (
+        tr("Falsos positivos y negativos son habituales en la búsqueda "
+           "por alias; la ausencia no demuestra inexistencia.",
+           "False positives and negatives are common in handle search; "
+           "absence does not prove non-existence."),
+        tr("Sin atribución automática: cada perfil es una pista por "
+           "verificar.",
+           "No automatic attribution: each profile is a lead to verify."),
+        tlp_guidance(level, lang),
+    )], st["body"])]
 
-    def add_recommendations(y_pos):
-        recs = [
-            "Recommendations for Analysts:",
-            "- Manually verify high-value profiles for accuracy.",
-            "- Cross-check findings with other OSINT tools and sources.",
-            "- Prioritize platforms with strong matches or recent activity.",
-            "- Document all sources, timestamps, and evidence.",
-            "- Consider privacy, legal, and ethical guidelines before action.",
-        ]
-        c.setFont("Helvetica-Bold", 14)
-        c.setFillColor(HexColor("#D35400"))  # Orange for recommendations title
-        c.drawString(inch, y_pos, recs[0])
-        y_pos -= 16
-        c.setFont("Helvetica", 12)
-        c.setFillColor(HexColor("#000000"))
-        for rec in recs[1:]:
-            c.drawString(inch + 10, y_pos, rec)
-            y_pos -= 14
-        return y_pos
-
-    # Title and first header/footer
-    add_title()
-    add_header_footer()
-
-    # Content starts below the title
-    y = page_height - 1.7 * inch
-    line_height = 16
-
-    # Executive Summary
-    y = add_executive_summary(y)
-    y -= line_height
-
-    # Sherlock results
-    add_section_title("Sherlock Results:", y)
-    y -= line_height
-    if sherlock_results:
-        for url in sherlock_results:
-            if y < inch:
-                c.showPage()
-                page_num += 1
-                add_header_footer()
-                y = page_height - inch
-            add_text(f"- {url}", y, color=HexColor("#0B5394"))
-            y -= line_height
-    else:
-        add_text("No profiles found.", y, color=HexColor("#FF0000"))
-        y -= line_height
-
-    y -= line_height
-
-    # Maigret results
-    add_section_title("Maigret Results:", y)
-    y -= line_height
-    if maigret_results:
-        for url in maigret_results:
-            if y < inch:
-                c.showPage()
-                page_num += 1
-                add_header_footer()
-                y = page_height - inch
-            add_text(f"- {url}", y, color=HexColor("#2874A6"))
-            y -= line_height
-    else:
-        add_text("No profiles found.", y, color=HexColor("#FF0000"))
-        y -= line_height
-
-    y -= line_height
-
-    # Recommendations
-    y = add_recommendations(y)
-
-    c.save()
-    return pdf_filename
+    pdf = build_report_pdf(
+        tool="InfoHunter", title=str(username),
+        subtitle=tr("Informe de análisis OSINT de usuario",
+                    "OSINT username analysis report"),
+        subject=tr("Análisis OSINT de usuario", "OSINT username analysis"),
+        language=lang, tlp=level, generated_at=generated,
+        sections=(
+            (tr("Resumen ejecutivo", "Executive summary"), summary),
+            ("Sherlock", listing(sherlock)),
+            ("Maigret", listing(maigret)),
+            (tr("Fuentes consultadas", "Sources consulted"), sources),
+            (tr("Limitaciones", "Limitations"), limitations),
+        ))
+    path = _report_path(output_dir, username)
+    path.write_bytes(pdf)
+    return str(path)
 
 
 def show_results_username(results, username):
-    """
-    Print results to console and generate a PDF report for the given username.
-    """
-    print(f"\n🔎 Results for '{username}':\n")
-    print("Sherlock found:")
-    if results.get("sherlock_profiles"):
-        for url in results["sherlock_profiles"]:
-            print("  -", url)
-    else:
-        print("  No profiles found.")
-    print("Maigret found:")
-    if results.get("maigret_profiles"):
-        for url in results["maigret_profiles"]:
-            print("  -", url)
-    else:
-        print("  No profiles found.")
-
-    # Generate PDF report
+    """Print a console summary and generate the PDF report."""
+    print(f"\nResults for '{username}'\n")
     pdf_file = generate_osint_pdf_username(
-        username,
-        results.get("sherlock_profiles", []),
-        results.get("maigret_profiles", []),
-    )
-    print(f"\n📄 PDF report generated: {pdf_file}")
+        username, results.get("sherlock_profiles", []),
+        results.get("maigret_profiles", []))
+    print(f"PDF report generated: {pdf_file}")

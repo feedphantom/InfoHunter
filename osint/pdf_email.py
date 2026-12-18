@@ -1,327 +1,176 @@
-"""Email PDF report renderer."""
-from osint.pdf_common import (
-    HexColor,
-    _report_path,
-    canvas,
-    datetime,
-    inch,
-    letter,
-)
+"""Email PDF report on the shared Hunter template.
+
+Breach-source bodies and previews never enter the report: only counts,
+source names, dates and whether a source reports exposed credential
+data (values omitted). Every result is marked unverified.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, Spacer
+
+from osint.pdf_common import _report_path
+from osint.report_template import (build_report_pdf, bullets, data_table,
+                                  esc, styles, warning_box)
+from osint.tlp import normalize_tlp, tlp_guidance
+
+_MAX_ROWS = 100
 
 
-def generate_osint_pdf_email(
-    email,
-    hibp_results,
-    breachdirectory_results,
-    holehe_results,
-    intelx_results,
-    output_dir="reports",
-):
-    """
-    Generate a colorful, structured PDF OSINT report for a given email.
-    Handles missing or faulty data gracefully.
-    """
-    pdf_filename = str(_report_path(output_dir, email))
-    page_width, page_height = letter
-    title = "OSINT Email Analysis Report"
-    header_text = "InfoHunter"
-    date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+def generate_osint_pdf_email(email, hibp_results, breachdirectory_results,
+                             holehe_results, intelx_results,
+                             output_dir="reports", language="es",
+                             tlp=None, consulted_at=None):
+    """Generate the email report PDF and return its path."""
+    lang = "es" if language == "es" else "en"
+    level = normalize_tlp(tlp)
+    generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    consulted = consulted_at or generated
+    st = styles()
 
-    c = canvas.Canvas(pdf_filename, pagesize=letter)
-    page_num = 1
+    def tr(es, en):
+        return es if lang == "es" else en
 
-    def add_header_footer(page_num_local):
-        c.setFont("Helvetica-Bold", 10)
-        c.setFillColor(HexColor("#1F4E79"))
-        c.drawRightString(page_width - inch / 2, page_height - 0.5 * inch, header_text)
-        c.setFont("Helvetica", 9)
-        c.setFillColor(HexColor("#666666"))
-        c.drawCentredString(page_width / 2, 0.5 * inch, f"Page {page_num_local}")
+    hibp = hibp_results if isinstance(hibp_results, dict) else {}
+    breachdir = breachdirectory_results \
+        if isinstance(breachdirectory_results, dict) else {}
+    holehe = holehe_results if isinstance(holehe_results, list) else []
+    intelx = intelx_results if isinstance(intelx_results, dict) else {}
+    breaches = hibp.get("breaches") or []
+    leaks = breachdir.get("leaks") or []
+    records = intelx.get("records") or []
 
-    def add_title():
-        c.setFont("Helvetica-Bold", 26)
-        c.setFillColor(HexColor("#0B3D91"))
-        c.drawCentredString(page_width / 2, page_height - inch, title)
-        c.setFont("Helvetica", 12)
-        c.setFillColor(HexColor("#000000"))
-        c.drawRightString(
-            page_width - inch / 2, page_height - inch - 20, f"Date: {date_str}"
-        )
+    def state(result, found):
+        if isinstance(result, dict) and result.get("error"):
+            return tr("Error", "Error")
+        return tr("Con hallazgos", "Findings") if found else \
+            tr("Sin hallazgos", "No findings")
 
-    def add_section_title(text, y_pos, color=HexColor("#0B5394")):
-        c.setFont("Helvetica-Bold", 16)
-        c.setFillColor(color)
-        c.drawString(inch, y_pos, text)
+    summary = [
+        warning_box(esc(tr(
+            "(!) Sin verificar: los resultados proceden de fuentes "
+            "externas y no confirman por sí solos una exposición ni la "
+            "identidad de nadie. Contrástalos antes de actuar.",
+            "(!) Unverified: results come from external sources and do "
+            "not by themselves confirm exposure or anyone's identity. "
+            "Cross-check before acting.")), st),
+        Spacer(1, 3 * mm),
+        data_table(
+            [tr("Fuente", "Source"), tr("Estado", "Status"),
+             tr("Hallazgos", "Findings")],
+            [[esc(name), esc(status), esc(count)]
+             for name, status, count in (
+                 ("Have I Been Pwned", state(hibp, breaches), len(breaches)),
+                 ("BreachDirectory", state(breachdir, leaks),
+                  breachdir.get("total_leaks", len(leaks))),
+                 ("Holehe", state({}, holehe), len(holehe)),
+                 ("Intelligence X", state(intelx, records), len(records)),
+             )], [60 * mm, 55 * mm, 55 * mm], st),
+        Paragraph(esc(f"{tr('Correo analizado', 'Email analysed')}: {email}"),
+                  st["muted"]),
+    ]
 
-    def add_text(text, y_pos, color=HexColor("#000000")):
-        c.setFont("Helvetica", 12)
-        c.setFillColor(color)
-        c.drawString(inch + 10, y_pos, text)
+    hibp_rows = [[esc(b.get("Title", b.get("Name", "—"))),
+                  esc(b.get("BreachDate", "—")), esc(b.get("Domain", "—"))]
+                 for b in breaches[:_MAX_ROWS] if isinstance(b, dict)]
+    hibp_section = [data_table(
+        [tr("Filtración", "Breach"), tr("Fecha", "Date"),
+         tr("Dominio", "Domain")], hibp_rows,
+        [70 * mm, 35 * mm, 65 * mm], st,
+        empty_text=esc(tr("Sin filtraciones comunicadas.",
+                          "No breaches reported.")))]
 
-    def add_executive_summary(y_pos):
-        try:
-            hibp_count = (
-                len(hibp_results.get("breaches", []))
-                if hibp_results.get("found")
-                else 0
-            )
-        except Exception:
-            hibp_count = 0
-        try:
-            bd_count = (
-                breachdirectory_results.get("total_leaks", 0)
-                if breachdirectory_results.get("found")
-                else 0
-            )
-        except Exception:
-            bd_count = 0
-        try:
-            holehe_count = len(holehe_results) if holehe_results else 0
-        except Exception:
-            holehe_count = 0
-        try:
-            intelx_count = (
-                len(intelx_results.get("records", []))
-                if isinstance(intelx_results, dict) and intelx_results.get("records")
-                else 0
-            )
-        except Exception:
-            intelx_count = 0
+    leak_rows = []
+    for leak in leaks[:_MAX_ROWS]:
+        if not isinstance(leak, dict):
+            continue
+        has_password = any("password" in str(key).lower() and leak.get(key)
+                           for key in leak)
+        leak_rows.append([
+            esc(leak.get("source", "—")),
+            esc(tr("La fuente comunica datos de credenciales expuestos; "
+                   "valores omitidos." if has_password else
+                   "La fuente no comunica datos de contraseña.",
+                   "Source reports exposed credential data; values "
+                   "omitted." if has_password else
+                   "No password data reported by this source."))])
+    leak_section = [data_table(
+        [tr("Fuente", "Source"), tr("Detalle", "Detail")], leak_rows,
+        [55 * mm, 115 * mm], st,
+        empty_text=esc(tr("Sin fugas comunicadas.", "No leaks reported.")))]
 
-        summary = [
-            "Executive Summary:",
-            f"- Email analyzed: {email}",
-            f"- HIBP breaches found: {hibp_count}",
-            f"- BreachDirectory leaks found: {bd_count}",
-            f"- Holehe services checked (output lines): {holehe_count}",
-            f"- Intelligence X records found: {intelx_count}",
-            "- See recommendations at the end of the report.",
-        ]
-        c.setFont("Helvetica-Bold", 14)
-        c.setFillColor(HexColor("#2874A6"))
-        c.drawString(inch, y_pos, summary[0])
-        y_pos -= 16
-        c.setFont("Helvetica", 12)
-        c.setFillColor(HexColor("#000000"))
-        for line in summary[1:]:
-            c.drawString(inch + 10, y_pos, line)
-            y_pos -= 14
-        return y_pos
+    holehe_section = [data_table(
+        [tr("Servicio / línea", "Service / line")],
+        [[esc(str(item)[:300])] for item in holehe[:_MAX_ROWS]],
+        [170 * mm], st,
+        empty_text=esc(tr("Sin resultados.", "No results.")))]
 
-    def add_recommendations(y_pos):
-        recs = [
-            "Recommendations for Analysts:",
-            "- Verify high-value leaks for accuracy.",
-            "- Cross-check findings with other OSINT sources.",
-            "- Prioritize recent and multiple-source leaks.",
-            "- Document all sources and timestamps.",
-            "- Respect privacy and legal guidelines.",
-        ]
-        c.setFont("Helvetica-Bold", 14)
-        c.setFillColor(HexColor("#D35400"))
-        c.drawString(inch, y_pos, recs[0])
-        y_pos -= 16
-        c.setFont("Helvetica", 12)
-        c.setFillColor(HexColor("#000000"))
-        for rec in recs[1:]:
-            c.drawString(inch + 10, y_pos, rec)
-            y_pos -= 14
-        return y_pos
+    intelx_rows = [[esc(rec.get("systemid", "—")), esc(rec.get("type", "—")),
+                    esc(rec.get("media", "—"))]
+                   for rec in records[:_MAX_ROWS] if isinstance(rec, dict)]
+    intelx_section = [
+        Paragraph(esc(tr(
+            "Solo metadatos: las vistas previas de Intelligence X no se "
+            "incluyen porque pueden contener credenciales.",
+            "Metadata only: Intelligence X previews are not included "
+            "because they may contain credentials.")), st["muted"]),
+        data_table(["System ID", tr("Tipo", "Type"), tr("Medio", "Media")],
+                   intelx_rows, [70 * mm, 50 * mm, 50 * mm], st,
+                   empty_text=esc(tr("Sin registros.", "No records.")))]
 
-    add_title()
-    add_header_footer(page_num)
-    y = page_height - 1.7 * inch
-    line_height = 16
+    sources = [data_table(
+        [tr("Fuente", "Source"), tr("Estado", "Status"),
+         tr("Consultada", "Consulted")],
+        [[esc(name), esc(status), esc(consulted)]
+         for name, status in (
+             ("Have I Been Pwned", state(hibp, breaches)),
+             ("BreachDirectory", state(breachdir, leaks)),
+             ("Holehe", state({}, holehe)),
+             ("Intelligence X", state(intelx, records)))],
+        [60 * mm, 45 * mm, 65 * mm], st)]
 
-    # Executive Summary
-    y = add_executive_summary(y)
-    y -= line_height
+    limitations = [bullets([esc(text) for text in (
+        tr("La ausencia de hallazgos no demuestra que no exista exposición.",
+           "No findings do not prove that no exposure exists."),
+        tr("Un correo en una filtración no demuestra que la cuenta actual "
+           "esté comprometida; verifica y rota credenciales por los "
+           "canales oficiales.",
+           "An email in a breach does not prove the current account is "
+           "compromised; verify and rotate credentials through official "
+           "channels."),
+        tr("Sin atribución automática y sin valores de credenciales en "
+           "este informe.",
+           "No automatic attribution and no credential values in this "
+           "report."),
+        tlp_guidance(level, lang),
+    )], st["body"])]
 
-    # HIBP Results
-    add_section_title("Have I Been Pwned (HIBP) Results:", y)
-    y -= line_height
-    try:
-        if hibp_results.get("found") and hibp_results.get("breaches"):
-            for breach in hibp_results["breaches"]:
-                if y < inch:
-                    c.showPage()
-                    page_num += 1
-                    add_header_footer(page_num)
-                    y = page_height - inch
-                title = breach.get("Title", breach.get("Name", "Unknown"))
-                date = breach.get("BreachDate", "N/A")
-                domain = breach.get("Domain", "N/A")
-                desc = (
-                    breach.get("Description", "").strip().replace("\n", " ")[:100]
-                    + "..."
-                )
-                add_text(f"- {title} ({date})", y, color=HexColor("#0B5394"))
-                y -= line_height
-                add_text(f"  Domain: {domain}", y)
-                y -= line_height
-                add_text(f"  Description: {desc}", y)
-                y -= line_height
-        else:
-            add_text("No breaches found.", y, color=HexColor("#FF0000"))
-            y -= line_height
-    except Exception:
-        add_text("Error retrieving HIBP data.", y, color=HexColor("#FF0000"))
-        y -= line_height
-
-    y -= line_height
-
-    # BreachDirectory Results
-    add_section_title("BreachDirectory Results:", y)
-    y -= line_height
-    try:
-        if breachdirectory_results.get("found") and breachdirectory_results.get(
-            "leaks"
-        ):
-            for leak in breachdirectory_results["leaks"]:
-                if y < inch:
-                    c.showPage()
-                    page_num += 1
-                    add_header_footer(page_num)
-                    y = page_height - inch
-                source = leak.get("source", "Unknown")
-                has_password = leak.get("has_password", False)
-                add_text(f"- Source: {source}", y, color=HexColor("#2874A6"))
-                y -= line_height
-                if has_password:
-                    add_text("  Source reports exposed credential data; values are omitted.", y)
-                else:
-                    add_text("  No password data reported by this source.", y)
-                y -= line_height
-        else:
-            add_text("No leaks found.", y, color=HexColor("#FF0000"))
-            y -= line_height
-    except Exception:
-        add_text("Error retrieving BreachDirectory data.", y, color=HexColor("#FF0000"))
-        y -= line_height
-
-    y -= line_height
-
-    # Holehe Results
-    add_section_title("Holehe Results:", y)
-    y -= line_height
-    try:
-        if holehe_results and isinstance(holehe_results, list):
-            if len(holehe_results) == 0:
-                add_text("No results found.", y, color=HexColor("#FF0000"))
-                y -= line_height
-            else:
-                for domain in holehe_results:
-                    if y < inch:
-                        c.showPage()
-                        page_num += 1
-                        add_header_footer(page_num)
-                        y = page_height - inch
-                    add_text(f"- {domain}", y)
-                    y -= line_height
-        else:
-            add_text("No results or error.", y, color=HexColor("#FF0000"))
-            y -= line_height
-    except Exception:
-        add_text("Error retrieving Holehe data.", y, color=HexColor("#FF0000"))
-        y -= line_height
-
-    y -= line_height
-
-    # Intelligence X Results
-    add_section_title("Intelligence X Results:", y)
-    y -= line_height
-    try:
-        if isinstance(intelx_results, dict) and intelx_results.get("error"):
-            add_text(f"Error: {intelx_results['error']}", y, color=HexColor("#FF0000"))
-            y -= line_height
-        elif isinstance(intelx_results, dict) and intelx_results.get("records"):
-            for rec in intelx_results["records"]:
-                if y < inch:
-                    c.showPage()
-                    page_num += 1
-                    add_header_footer(page_num)
-                    y = page_height - inch
-                systemid = rec.get("systemid", "")
-                type_ = rec.get("type", "")
-                media = rec.get("media", "")
-                preview = rec.get("preview", "No preview available")
-                add_text(f"- System ID: {systemid}, Type: {type_}, Media: {media}", y)
-                y -= line_height
-                add_text(f"  Preview: {preview}", y)
-                y -= line_height
-        else:
-            add_text("No results or error.", y, color=HexColor("#FF0000"))
-            y -= line_height
-    except Exception:
-        add_text("Error retrieving Intelligence X data.", y, color=HexColor("#FF0000"))
-        y -= line_height
-
-    y -= line_height
-
-    # Recommendations
-    y = add_recommendations(y)
-
-    c.save()
-    return pdf_filename
+    pdf = build_report_pdf(
+        tool="InfoHunter", title=str(email),
+        subtitle=tr("Informe de análisis OSINT de correo",
+                    "OSINT email analysis report"),
+        subject=tr("Análisis OSINT de correo", "OSINT email analysis"),
+        language=lang, tlp=level, generated_at=generated,
+        sections=(
+            (tr("Resumen ejecutivo", "Executive summary"), summary),
+            ("Have I Been Pwned", hibp_section),
+            ("BreachDirectory", leak_section),
+            ("Holehe", holehe_section),
+            ("Intelligence X", intelx_section),
+            (tr("Fuentes consultadas", "Sources consulted"), sources),
+            (tr("Limitaciones", "Limitations"), limitations),
+        ))
+    path = _report_path(output_dir, email)
+    path.write_bytes(pdf)
+    return str(path)
 
 
 def show_results_email(results, email):
-    """
-    Print results to console and generate a PDF report for the given email.
-    """
-    print(f"\n🔎 Results for email: '{email}':\n")
-
-    # HIBP
-    print("Have I Been Pwned (HIBP) found:")
-    hibp = results.get("hibp", {})
-    if hibp.get("error"):
-        print(f"  Error: {hibp['error']}")
-    elif hibp.get("found"):
-        for breach in hibp.get("breaches", []):
-            print(
-                f"  - {breach.get('Title', breach.get('Name', 'Unknown'))} ({breach.get('BreachDate', 'N/A')})"
-            )
-    else:
-        print("  No breaches found.")
-
-    # BreachDirectory
-    print("\nBreachDirectory found:")
-    bd = results.get("breachdirectory", {})
-    if bd.get("error"):
-        print(f"  Error: {bd['error']}")
-    elif bd.get("found") and bd.get("leaks"):
-        for leak in bd.get("leaks", []):
-            print(f"  - Source: {leak.get('source', 'Unknown')}")
-    else:
-        print("  No leaks found.")
-
-    # Holehe
-    print("\nHolehe found:")
-    holehe = results.get("holehe", "")
-    if holehe:
-        print(holehe)
-    else:
-        print("  No results found.")
-
-    # Intelligence X
-    print("\nIntelligence X found:")
-    intelx = results.get("intelx", {})
-    if isinstance(intelx, dict) and intelx.get("error"):
-        print(f"  Error: {intelx['error']}")
-    elif isinstance(intelx, dict) and intelx.get("records"):
-        for rec in intelx.get("records", []):
-            print(
-                f"  - System ID: {rec.get('systemid')}, Type: {rec.get('type')}, Media: {rec.get('media')}"
-            )
-    else:
-        print("  No results found.")
-
-    # Generate PDF report
+    """Print a console summary and generate the PDF report."""
+    print(f"\nResults for email: '{email}'\n")
     pdf_file = generate_osint_pdf_email(
-        email,
-        results.get("hibp", {}),
-        results.get("breachdirectory", {}),
-        results.get("holehe", ""),
-        results.get("intelx", {}),
-    )
-    print(f"\n📄 PDF report generated: {pdf_file}")
+        email, results.get("hibp", {}), results.get("breachdirectory", {}),
+        results.get("holehe", []), results.get("intelx", {}))
+    print(f"PDF report generated: {pdf_file}")

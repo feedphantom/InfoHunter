@@ -19,6 +19,7 @@ from reportlab.platypus import (
 )
 
 from osint.pdf_common import _report_path
+from osint.tlp import normalize_tlp, tlp_colors, tlp_guidance
 
 BLUE = colors.HexColor("#174A73")
 BLUE_LIGHT = colors.HexColor("#EAF2F8")
@@ -96,18 +97,34 @@ def generate_osint_pdf_domain(
     virustotal_results,
     output_dir="reports",
     language="es",
+    tlp=None,
+    consulted_at=None,
 ):
     """Create a readable report with bounded findings and explicit source status."""
     language = str(language).lower()
     if language not in {"es", "en"}:
         raise ValueError("language must be 'es' or 'en'")
     english = language == "en"
+    level = normalize_tlp(tlp)
+    tlp_bg, tlp_fg = tlp_colors(level)
 
     def tr(spanish, english_text):
         return english_text if english else spanish
 
     output_path = _report_path(output_dir, domain, include_subject=True)
     generated_at = __import__("datetime").datetime.now().astimezone()
+    consulted = consulted_at or generated_at.isoformat(timespec="seconds")
+
+    def draw_tlp_banner(canvas, y):
+        width, _height = letter
+        canvas.saveState()
+        canvas.setFillColor(colors.HexColor(tlp_bg))
+        canvas.setStrokeColor(colors.black)
+        canvas.rect(0, y, width, 0.42 * inch, fill=1, stroke=1)
+        canvas.setFillColor(colors.HexColor(tlp_fg))
+        canvas.setFont("Helvetica-Bold", 10)
+        canvas.drawCentredString(width / 2, y + 0.15 * inch, level)
+        canvas.restoreState()
 
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
@@ -169,32 +186,61 @@ def generate_osint_pdf_domain(
             f"{tr('Generado el', 'Generated on')} {_local_timestamp(generated_at) if not english else generated_at.strftime('%Y-%m-%d %H:%M (UTC%z)')}",
         )
         canvas.setFont("Helvetica", 8)
-        canvas.drawCentredString(width / 2, 0.65 * inch, tr("Uso autorizado · Fuentes públicas y proveedores configurados", "Authorized use · Public sources and configured providers"))
+        canvas.drawCentredString(width / 2, 0.85 * inch, tr("Uso autorizado · Fuentes públicas y proveedores configurados", "Authorized use · Public sources and configured providers"))
         canvas.restoreState()
+        draw_tlp_banner(canvas, height - 0.42 * inch)
+        draw_tlp_banner(canvas, 0)
 
     def draw_page(canvas, doc):
-        canvas.saveState()
         width, height = letter
+        canvas.saveState()
+        canvas.translate(width / 2, height / 2)
+        canvas.rotate(38)
+        canvas.setFillColor(colors.HexColor("#E8EDF2"))
+        canvas.setFont("Helvetica-Bold", 54)
+        canvas.drawCentredString(0, 0, level)
+        canvas.restoreState()
+        draw_tlp_banner(canvas, height - 0.42 * inch)
+        draw_tlp_banner(canvas, 0)
+        canvas.saveState()
         canvas.setStrokeColor(colors.HexColor("#D6DEE5"))
-        canvas.line(doc.leftMargin, height - 0.62 * inch, width - doc.rightMargin, height - 0.62 * inch)
+        canvas.line(doc.leftMargin, height - 0.78 * inch, width - doc.rightMargin, height - 0.78 * inch)
         canvas.setFont("Helvetica-Bold", 8)
         canvas.setFillColor(BLUE)
-        canvas.drawString(doc.leftMargin, height - 0.48 * inch, tr("INFOHUNTER  /  INFORME DE DOMINIO", "INFOHUNTER  /  DOMAIN REPORT"))
+        canvas.drawString(doc.leftMargin, height - 0.64 * inch, tr("INFOHUNTER  /  INFORME DE DOMINIO", "INFOHUNTER  /  DOMAIN REPORT"))
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(MUTED)
-        canvas.drawRightString(width - doc.rightMargin, height - 0.48 * inch, str(domain)[:65])
-        canvas.line(doc.leftMargin, 0.58 * inch, width - doc.rightMargin, 0.58 * inch)
-        canvas.drawString(doc.leftMargin, 0.4 * inch, tr("Datos OSINT: verificar antes de tomar decisiones", "OSINT data: verify before making decisions"))
-        canvas.drawRightString(width - doc.rightMargin, 0.4 * inch, f"{tr('Página', 'Page')} {doc.page - 1}")
+        canvas.drawRightString(width - doc.rightMargin, height - 0.64 * inch, str(domain)[:65])
+        canvas.line(doc.leftMargin, 0.72 * inch, width - doc.rightMargin, 0.72 * inch)
+        canvas.drawString(doc.leftMargin, 0.55 * inch, tr("Datos OSINT: verificar antes de tomar decisiones", "OSINT data: verify before making decisions"))
+        canvas.drawRightString(width - doc.rightMargin, 0.55 * inch, f"{tr('Página', 'Page')} {doc.page - 1}")
         canvas.restoreState()
 
     doc = SimpleDocTemplate(
         str(output_path), pagesize=letter, rightMargin=0.7 * inch,
-        leftMargin=0.7 * inch, topMargin=0.82 * inch, bottomMargin=0.78 * inch,
-        title=f"{tr('Informe OSINT', 'OSINT Report')} - {domain}", author="InfoHunter",
-        subject=tr("Análisis OSINT de dominio", "OSINT domain analysis"),
+        leftMargin=0.7 * inch, topMargin=0.98 * inch, bottomMargin=0.92 * inch,
+        title=f"{tr('Informe OSINT', 'OSINT Report')} - {domain} · {level}", author="InfoHunter",
+        subject=tr("Análisis OSINT de dominio", "OSINT domain analysis") + f" · {level}",
+        keywords=f"{level}, Hunter suite, InfoHunter",
     )
     story = [Spacer(1, 7.25 * inch), PageBreak()]
+    _toc_items = [tr("Resumen ejecutivo", "Executive summary"),
+                  tr("WHOIS y DNS", "WHOIS and DNS"),
+                  tr("Subdominios y certificados", "Subdomains and certificates"),
+                  tr("Emails públicos · Hunter.io", "Public emails · Hunter.io"),
+                  "theHarvester", tr("Archivo web · Wayback Machine", "Web archive · Wayback Machine"),
+                  tr("Servicios expuestos · Shodan", "Exposed services · Shodan"),
+                  tr("Reputación · VirusTotal", "Reputation · VirusTotal"),
+                  tr("Fuentes consultadas", "Sources consulted"),
+                  tr("Lectura y limitaciones", "Interpretation and limitations")]
+    story.append(Paragraph(tr("Índice", "Contents"), styles["Section"]))
+    story.append(HRFlowable(width="100%", thickness=0.7, color=BLUE, spaceAfter=6))
+    for _item in _toc_items:
+        story.append(Paragraph(_safe(_item, language), styles["BodySmall"]))
+        story.append(Spacer(1, 4))
+    story.append(Spacer(1, 10))
+    story.append(Paragraph(_safe(level + " · " + tlp_guidance(level, language), language), styles["Muted"]))
+    story.append(PageBreak())
 
     def section(title):
         story.extend([Paragraph(title, styles["Section"]), HRFlowable(width="100%", thickness=0.7, color=BLUE_LIGHT, spaceAfter=6)])
@@ -285,6 +331,10 @@ def generate_osint_pdf_domain(
         ("VirusTotal", virustotal_results.get("error"), 1 if virustotal_results.get("data") else 0),
     ]
     section(tr("Resumen ejecutivo", "Executive summary"))
+    story.append(Paragraph(_safe(tr(
+        "(!) Sin verificar: datos de fuentes externas en el momento de la consulta; no confirman exposición ni atribución. Contrástalos antes de actuar.",
+        "(!) Unverified: external-source data at consultation time; it confirms neither exposure nor attribution. Cross-check before acting."), language), styles["BodySmall"]))
+    story.append(Spacer(1, 6))
     total_subdomains = len(set(str(v) for v in sublist_values + crtsh_values + _items(theharvester_results.get("subdomains"))))
     total_ips = harvester_counts["ips"]
     total_emails = len(set(str(v.get("value", v)) if isinstance(v, dict) else str(v) for v in hunter_emails + _items(theharvester_results.get("emails"))))
@@ -450,6 +500,16 @@ def generate_osint_pdf_domain(
             story.append(make_table([tr("Motor", "Engine"), tr("Resultado", "Result")], [[name, result] for name, result in positives[:MAX_ITEMS_PER_SOURCE]], [doc.width*.45, doc.width*.55]))
     else:
         story.append(Paragraph(tr("Sin datos de VirusTotal (la clave puede no estar configurada).", "No VirusTotal data (the API key may not be configured)."), styles["Muted"]))
+
+    section(tr("Fuentes consultadas", "Sources consulted"))
+    story.append(make_table(
+        [tr("Fuente", "Source"), tr("Estado", "Status"), tr("Consultada", "Consulted")],
+        [[name, _source_state(error, count, language)[0], consulted]
+         for name, error, count in coverage],
+        [doc.width * .30, doc.width * .25, doc.width * .45]))
+    story.append(Paragraph(_safe(tr(
+        "Hora de inicio del análisis registrada por InfoHunter (o de generación del informe si no consta).",
+        "Analysis start time recorded by InfoHunter (or report generation time when not recorded)."), language), styles["Muted"]))
 
     section(tr("Lectura y limitaciones", "Interpretation and limitations"))
     story.append(Paragraph(

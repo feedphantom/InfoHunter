@@ -1,5 +1,7 @@
 # InfoHunter
 
+<img src="assets/infohunter-icon.svg" width="72" alt="InfoHunter icon">
+
 [![Tests](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 InfoHunter is a Python OSINT toolkit for analyzing public information about usernames, email addresses, and domains. It provides a command-line interface and a local Streamlit dashboard, and can create PDF reports.
@@ -10,15 +12,18 @@ Use it only for investigations you are authorized to perform. Findings from thir
 
 ## Part of the Hunter suite
 
-InfoHunter is one of six local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
+InfoHunter is one of seven local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
 
-- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
+- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
 - [APTHunter](https://github.com/feedphantom/APTHunter) — MITRE ATT&CK group and technique context
+- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
 - [DetectionHunter](https://github.com/feedphantom/DetectionHunter) — Windows/Sysmon log review and indicator matching
 - [CaseHunter](https://github.com/feedphantom/CaseHunter) — local investigation cases and evidence
-- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
+- [ReverseHunter](https://github.com/feedphantom/ReverseHunter) — static triage of PE/ELF/Mach-O files and sandbox-report ingest; samples are never executed
 
-See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all six tools.
+See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all seven tools. Releases: [InfoHunter releases](https://github.com/feedphantom/InfoHunter/releases) · [HunterSuite releases](https://github.com/feedphantom/HunterSuite/releases).
+
+On macOS/Linux, start it with `bash run.sh` (equivalent of `run.ps1` on Windows; `bash run.sh --install-only` only prepares `.venv`). It serves on `http://127.0.0.1:8504`. For a reproducible install of the pinned stack, `requirements-lock.txt` freezes the full dependency set (see the header of that file for the Python versions it covers); `requirements.txt` remains the direct-dependency list.
 
 ## Features
 
@@ -26,7 +31,7 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Check email addresses against breach and account-discovery services.
 - Collect public domain information such as DNS, WHOIS, subdomains, and provider data.
 - Run analyses from the CLI or local web dashboard.
-- Generate and download PDF reports.
+- Generate and download PDF reports (domain/email/username) on one shared template: cover, contents, executive summary, consistent tables, header/footer with pagination and date, sources consulted with consultation time, limitations, and a visible unverified mark. All three are available in Spanish and English.
 - Search recent news coverage for a term or APT name using the GDELT DOC API.
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
 - Query public IPv4/IPv6 reputation with AbuseIPDB, routing context with RIPEstat and BGPView, and observed ports/CPEs/vulnerabilities with Shodan InternetDB from the IP reputation dashboard section.
@@ -130,7 +135,7 @@ Tools that InfoHunter runs as separate commands belong in the `[osint-tools]` ex
 - Domain, email, and username analyzers support structured results for the dashboard and keep legacy payloads for existing CLI/report callers.
 - `osint/stix_export.py` builds the STIX 2.1 bundle from a redacted hunter bundle.
 - `osint/domain_snapshots.py` normalizes domain results into bounded local snapshots and diffs successive analyses (subdomains, DNS, certificates) without any network access.
-- `osint/pdf_common.py` contains shared PDF layout helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
+- `osint/report_template.py` is the shared PDF template (copied per suite repo until `hunter-shared` exists) and `osint/tlp.py` the TLP classification; `osint/pdf_common.py` keeps low-level helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
 
 ## CLI usage
@@ -159,7 +164,7 @@ Start the dashboard from the repository root:
 streamlit run app.py
 ```
 
-The dashboard follows the APTHunter layout with a persistent sidebar for **Análisis**, **Configuración**, **Informes**, **Noticias**, and **Exposición pública**, plus summary cards. The interface and domain PDF reports can be switched between Spanish and English. It lets you choose which sources to run, shows per-source progress and results, manages local PDF reports, and searches recent news coverage on demand. In **Configuración**, provider API keys can be added, replaced, or removed; the form masks values and stores them in the Git-ignored local `.env` file. Treat that file as a secret and do not share it. **Noticias** sends its search term to GDELT and displays article metadata and links; it does not fetch article bodies or verify incidents and attributions. **Exposición pública** searches no-key public feeds from CERT-EU (advisories, guidance, and threat intelligence), CISA, CERT-FR (alerts, advisories, threat intelligence, indicators, and news), CERT.at (warnings and roundups), CERT Polska, and the UK NCSC. It also reads the public INCIBE-CERT alert listing, queries GDELT for related news, and compares the search term locally against Ransomwhere.org's recent public ransomware victim claims. Ransomwhere results are cached for two minutes and attributed to Ransomwhere.org/Ransomware.live; a listed claim is not a verified breach. The app does not connect to `.onion` sites or download leaked files. GDELT results are cached for five minutes and requests are rate limited. The app has no authentication and is intended for localhost use; do not expose it to the Internet or shared networks.
+The dashboard follows the APTHunter layout with a persistent sidebar for **Análisis**, **Configuración**, **Informes**, **Noticias**, and **Exposición pública**, plus summary cards. The interface and all PDF reports (domain, email and username) can be switched between Spanish and English. Exports offer a TLP classification selector (TLP:CLEAR/GREEN/AMBER/RED, default TLP:AMBER): banner/watermark and metadata in the PDF, metadata in the hunter bundle, and a STIX marking definition on every object (TLP:CLEAR maps to the STIX 2.1 `white` value). TLP is a sharing instruction, not encryption. InfoHunter has no HTML report export. It lets you choose which sources to run, shows per-source progress and results, manages local PDF reports, and searches recent news coverage on demand. In **Configuración**, provider API keys can be added, replaced, or removed; the form masks values and stores them in the Git-ignored local `.env` file. Treat that file as a secret and do not share it. **Noticias** sends its search term to GDELT and displays article metadata and links; it does not fetch article bodies or verify incidents and attributions. **Exposición pública** searches no-key public feeds from CERT-EU (advisories, guidance, and threat intelligence), CISA, CERT-FR (alerts, advisories, threat intelligence, indicators, and news), CERT.at (warnings and roundups), CERT Polska, and the UK NCSC. It also reads the public INCIBE-CERT alert listing, queries GDELT for related news, and compares the search term locally against Ransomwhere.org's recent public ransomware victim claims. Ransomwhere results are cached for two minutes and attributed to Ransomwhere.org/Ransomware.live; a listed claim is not a verified breach. The app does not connect to `.onion` sites or download leaked files. GDELT results are cached for five minutes and requests are rate limited. The app has no authentication and is intended for localhost use; do not expose it to the Internet or shared networks.
 
 The repository's `.streamlit/config.toml` binds InfoHunter to `127.0.0.1:8504`, so the command above needs no port flag. The suite uses separate local ports:
 
@@ -240,10 +245,9 @@ Limits, deliberately:
   not UUIDv4 — that is the trade-off for stable ids). External references
   carry no `hashes`, because InfoHunter does not fetch the referenced
   content for the export.
-- **No marking is applied.** The bundle carries no TLP or other
-  `marking-definition`; review it before sharing, as with every export. It
-  is a one-way export: InfoHunter does not import STIX, and the PDF reports
-  are unchanged.
+- **TLP marking.** The analyst-selected TLP level (default
+  TLP:AMBER, inherited from bundle metadata when present) is applied
+  as a marking definition to every object.
 
 ## Domain snapshots and diff
 
