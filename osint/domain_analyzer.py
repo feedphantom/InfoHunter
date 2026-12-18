@@ -1,23 +1,20 @@
-import json
 import importlib.util
+import json
 import os
-import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+
+import dns.resolver
 import requests
 import whois
-import dns.resolver
-from shodan import Shodan
-import sublist3r
 
-from osint.config import get_api_key
 from osint.concurrency import run_sources
+from osint.config import get_api_key
 from osint.harvester_config import CONFIG_PATH_ENV, HarvesterConfigError, resolve_config_path, subprocess_environment
 from osint.tool_runner import require_tool
-from pyhunter import PyHunter
 
 # ANSI color codes for colored output
 RESET = "\033[0m"
@@ -68,6 +65,11 @@ def get_subdomains_sublist3r(domain):
     Uses Sublist3r to enumerate subdomains.
     """
     print(f"{CYAN}[INFO] Enumerating subdomains with Sublist3r for {domain}...{RESET}")
+    try:
+        import sublist3r  # optional extra [osint-tools]
+    except ImportError:
+        return {"error": "Sublist3r not installed (optional extra [osint-tools]: "
+                         "pip install -r requirements-osint-tools.txt)."}
     try:
         subdomains = sublist3r.main(
             domain,
@@ -212,6 +214,11 @@ def hunter_domain_search(domain):
     if not api_key:
         print(f"{RED}[ERROR] HUNTER_API_KEY not set in environment variables.{RESET}")
         return {"error": "HUNTER_API_KEY not set in environment variables."}
+    try:
+        from pyhunter import PyHunter  # optional extra [osint-tools]
+    except ImportError:
+        return {"error": "pyhunter not installed (optional extra [osint-tools]: "
+                         "pip install -r requirements-osint-tools.txt)."}
     hunter = PyHunter(api_key)
     try:
         results = hunter.domain_search(domain, limit=50)
@@ -302,7 +309,7 @@ def theharvester_search(domain, sources="all", limit=100, config_path=None):
                     "error": "theHarvester no generó el informe JSON.",
                     "warnings": warnings,
                 }
-            with open(output_file, "r", encoding="utf-8") as handle:
+            with open(output_file, encoding="utf-8") as handle:
                 data = json.load(handle)
 
         results = {
@@ -374,7 +381,11 @@ def shodan_scan(domain):
         print(f"{YELLOW}[WARN] SHODAN_API_KEY not set in environment variables.{RESET}")
         return {"error": "SHODAN_API_KEY not set in environment variables."}
     try:
-        from shodan import Shodan
+        try:
+            from shodan import Shodan  # optional extra [osint-tools]
+        except ImportError:
+            return {"error": "shodan not installed (optional extra [osint-tools]: "
+                             "pip install -r requirements-osint-tools.txt)."}
 
         ip = shodan_dns_resolve(domain, api_key)
         if not ip:

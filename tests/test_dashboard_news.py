@@ -20,7 +20,7 @@ class NewsDashboardTests(unittest.TestCase):
 
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.sidebar.radio[0].label, "Sección")
-        self.assertEqual(len(app.sidebar.radio[0].options), 7)
+        self.assertEqual(len(app.sidebar.radio[0].options), 8)
         self.assertIn("🗺️ Mapa de víctimas", app.sidebar.radio[0].options)
         self.assertEqual(len(app.metric), 4)
 

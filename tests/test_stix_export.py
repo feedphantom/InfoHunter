@@ -145,7 +145,8 @@ class StixExportTests(unittest.TestCase):
                                       exported_at=EXPORTED_AT))
         self.assert_valid_shape(stix)
         by_type = objects_by_type(stix)
-        self.assertEqual(set(by_type), {"identity", "report"})
+        self.assertEqual(set(by_type), {"identity", "report",
+                                       "marking-definition"})
         self.assertEqual(by_type["report"][0]["object_refs"],
                          [by_type["identity"][0]["id"]])
 

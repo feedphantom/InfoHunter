@@ -1,9 +1,9 @@
 """Domain snapshot tests use synthetic results only; no network access."""
 import os
-from pathlib import Path
 import tempfile
-from types import ModuleType
 import unittest
+from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock, patch
 
 from osint import domain_snapshots

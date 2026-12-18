@@ -1,5 +1,7 @@
 # InfoHunter
 
+<img src="assets/infohunter-icon.svg" width="72" alt="InfoHunter icon">
+
 [![Tests](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 InfoHunter is a Python OSINT toolkit for analyzing public information about usernames, email addresses, and domains. It provides a command-line interface and a local Streamlit dashboard, and can create PDF reports.
@@ -10,15 +12,18 @@ Use it only for investigations you are authorized to perform. Findings from thir
 
 ## Part of the Hunter suite
 
-InfoHunter is one of six local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
+InfoHunter is one of seven local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
 
-- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
+- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
 - [APTHunter](https://github.com/feedphantom/APTHunter) — MITRE ATT&CK group and technique context
+- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
 - [DetectionHunter](https://github.com/feedphantom/DetectionHunter) — Windows/Sysmon log review and indicator matching
 - [CaseHunter](https://github.com/feedphantom/CaseHunter) — local investigation cases and evidence
-- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
+- [ReverseHunter](https://github.com/feedphantom/ReverseHunter) — static triage of PE/ELF/Mach-O files and sandbox-report ingest; samples are never executed
 
-See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all six tools.
+See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all seven tools. Releases: [InfoHunter releases](https://github.com/feedphantom/InfoHunter/releases) · [HunterSuite releases](https://github.com/feedphantom/HunterSuite/releases).
+
+On macOS/Linux, start it with `bash run.sh` (equivalent of `run.ps1` on Windows; `bash run.sh --install-only` only prepares `.venv`). It serves on `http://127.0.0.1:8504`. For a reproducible install of the pinned stack, `requirements-lock.txt` freezes the full dependency set (see the header of that file for the Python versions it covers); `requirements.txt` remains the direct-dependency list.
 
 ## Features
 
@@ -26,7 +31,7 @@ See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/e
 - Check email addresses against breach and account-discovery services.
 - Collect public domain information such as DNS, WHOIS, subdomains, and provider data.
 - Run analyses from the CLI or local web dashboard.
-- Generate and download PDF reports.
+- Generate and download PDF reports (domain/email/username) on one shared template: cover, contents, executive summary, consistent tables, header/footer with pagination and date, sources consulted with consultation time, limitations, and a visible unverified mark. All three are available in Spanish and English.
 - Search recent news coverage for a term or APT name using the GDELT DOC API.
 - Search recent public ransomware victim claims via Ransomwhere.org; matches are checked locally against its recent records.
 - Query public IPv4/IPv6 reputation with AbuseIPDB, routing context with RIPEstat and BGPView, and observed ports/CPEs/vulnerabilities with Shodan InternetDB from the IP reputation dashboard section.
@@ -53,7 +58,7 @@ Results can be downloaded as `hunter.bundle/v1`, indexed in HunterSuite and sent
 
 ## Requirements and setup
 
-InfoHunter requires Python 3.11 or later. The pinned NumPy dependency does not support Python 3.9 or 3.10. Python 3.14 also installs theHarvester automatically from its pinned upstream revision; Python 3.11–3.13 skip that dependency. Install the Python dependencies from the repository root:
+InfoHunter requires Python 3.11 or later. Dependencies are direct-only (no transitive freeze): `requirements.txt` is the slim core, and the heavyweight optional tools live in extras — `[osint-tools]` (`requirements-osint-tools.txt`: Sublist3r, pyhunter, shodan, intelx, Sherlock, Maigret and, on Python 3.14, theHarvester from a pinned upstream revision) and `[pdf]` (`requirements-pdf.txt`: ReportLab). See `pyproject.toml`. Install the core from the repository root:
 
 ```bash
 python -m venv .venv
@@ -75,13 +80,21 @@ cp .env.example .env
 
 On Windows, use `Copy-Item .env.example .env`. Keep `.env` private and never commit it.
 
-The requirements install Sherlock, Maigret, and Holehe from Python package distributions, so you do not need to clone or download their repositories separately. With Python 3.14, pip also fetches and installs theHarvester from a pinned GitHub revision as part of the same command; Git must be installed and available on `PATH`. Python 3.11–3.13 skip the theHarvester dependency. Activate InfoHunter's virtual environment before running the app; its `Scripts` (Windows) or `bin` (macOS/Linux) directory then provides the commands these analyzers use. You can verify them with `sherlock --version`, `maigret --version`, `holehe --help`, and, on Python 3.14, `theHarvester -h`.
+For the full feature set also install the optional extras:
+
+```bash
+python -m pip install -r requirements-osint-tools.txt -r requirements-pdf.txt
+```
+
+Without them InfoHunter still runs: the affected sources report "not installed" with the exact install command instead of failing, and PDF generation asks for the `[pdf]` extra. A HunterSuite install installs core + both optional files automatically, so a suite install keeps every feature. With Python 3.14, the `[osint-tools]` extra also fetches theHarvester from a pinned GitHub revision; Git must be installed and available on `PATH`. Python 3.11–3.13 skip that dependency. Activate InfoHunter's virtual environment before running the app; its `Scripts` (Windows) or `bin` (macOS/Linux) directory then provides the commands these analyzers use. You can verify them with `sherlock --version`, `maigret --version`, and, on Python 3.14, `theHarvester -h`.
+
+**Holehe was removed.** It checks whether an email is registered on a service by probing that service's password-recovery flow, which is not passive: it can trigger recovery emails to the target. That crosses InfoHunter's passive-OSINT line, so the dependency, the source and its dashboard entry are gone (a stub remains so old callers get an explicit error; legacy results still render). Passive alternatives already in the tool: Gravatar/OpenPGP/GitHub/GitLab/Keybase profile checks, disposable-domain and MX/SPF/DMARC checks, and opt-in WhatsMyName username profiles.
 
 InfoHunter resolves the optional tools in its running Python environment first (`Scripts` on Windows or `bin` on Linux/macOS), then falls back to `PATH`. The analyzers use the resolved executable's absolute path, so launching InfoHunter with its virtual environment's Python works even when the parent terminal has another environment active. The Settings availability table uses the same resolution; an importable theHarvester also counts as available because its runner supports the Python package directly. The check does not execute the tools or contact their sources.
 
 InfoHunter uses the operating system's certificate store for verified HTTPS requests. This lets it trust certificates managed by your organization when they are installed in the OS trust store; TLS verification remains enabled.
 
-The current theHarvester release requires Python 3.14. On Python 3.14 it is installed from a pinned upstream revision by `requirements.txt`; the official documentation also describes Kali and standalone source installation options.
+The current theHarvester release requires Python 3.14. On Python 3.14 it is installed from a pinned upstream revision by the `[osint-tools]` extra (`requirements-osint-tools.txt`); the official documentation also describes Kali and standalone source installation options.
 
 Some theHarvester sources need provider credentials in its own `api-keys.yaml`. In **Configuración / Settings**, the **theHarvester · api-keys.yaml** editor can load, edit, create and select this file. InfoHunter's own provider keys remain separate from theHarvester's YAML.
 
@@ -106,13 +119,13 @@ export THEHARVESTER_API_KEYS_PATH='/home/user/config/theharvester/api-keys.yaml'
 
 Keep populated credential files outside shared repositories. Common `api-key(s).yaml/.yml` names and editor temporary/lock files are ignored by this project; a custom filename in another repository is governed by that repository's ignore rules. The suite's exports and backup system do not collect this external credential file. See the official [API-key configuration guide](https://github.com/laramies/theHarvester/blob/master/docs/wiki/Configuration-and-API-Keys.md) for provider fields.
 
-See the official projects for [Sherlock](https://github.com/sherlock-project/sherlock), [Maigret](https://github.com/soxoj/maigret), and [Holehe](https://github.com/megadose/holehe) for platform-specific options and troubleshooting.
+See the official projects for [Sherlock](https://github.com/sherlock-project/sherlock) and [Maigret](https://github.com/soxoj/maigret) for platform-specific options and troubleshooting.
 
 ### Adding dependencies to InfoHunter
 
-Keep Python packages imported by InfoHunter in `requirements.txt`. When adding one, update that file, check that its supported Python versions match the version above, and keep the CI workflow installing the full requirements.
+Keep core packages (imported unconditionally) in `requirements.txt` and in `pyproject.toml` `[project] dependencies`; put heavyweight or single-source packages in an optional extra (`[osint-tools]`, `[pdf]`, …) mirrored in `requirements-<extra>.txt`, import them lazily, and make the source report "not installed" with the install command when absent. Only direct dependencies are pinned — never paste a full `pip freeze` into these files. When adding one, check that its supported Python versions match the version above.
 
-Tools that InfoHunter runs as separate commands can be distributed as Python packages in `requirements.txt` when their dependencies are compatible. Check supported Python versions, use environment markers when a tool only supports some of them, resolve the complete requirements, and test the command integration. Handle missing executables and timeouts, and add or update tests for command arguments and output parsing.
+Tools that InfoHunter runs as separate commands belong in the `[osint-tools]` extra when their dependencies are compatible. Check supported Python versions, use environment markers when a tool only supports some of them, and test the command integration. Handle missing executables and timeouts, and add or update tests for command arguments and output parsing. Tools that trigger account-recovery or registration flows (the reason Holehe was removed) do not belong in InfoHunter.
 
 ## Project structure
 
@@ -122,7 +135,7 @@ Tools that InfoHunter runs as separate commands can be distributed as Python pac
 - Domain, email, and username analyzers support structured results for the dashboard and keep legacy payloads for existing CLI/report callers.
 - `osint/stix_export.py` builds the STIX 2.1 bundle from a redacted hunter bundle.
 - `osint/domain_snapshots.py` normalizes domain results into bounded local snapshots and diffs successive analyses (subdomains, DNS, certificates) without any network access.
-- `osint/pdf_common.py` contains shared PDF layout helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
+- `osint/report_template.py` is the shared PDF template (copied per suite repo until `hunter-shared` exists) and `osint/tlp.py` the TLP classification; `osint/pdf_common.py` keeps low-level helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
 
 ## CLI usage
@@ -151,7 +164,7 @@ Start the dashboard from the repository root:
 streamlit run app.py
 ```
 
-The dashboard follows the APTHunter layout with a persistent sidebar for **Análisis**, **Configuración**, **Informes**, **Noticias**, and **Exposición pública**, plus summary cards. The interface and domain PDF reports can be switched between Spanish and English. It lets you choose which sources to run, shows per-source progress and results, manages local PDF reports, and searches recent news coverage on demand. In **Configuración**, provider API keys can be added, replaced, or removed; the form masks values and stores them in the Git-ignored local `.env` file. Treat that file as a secret and do not share it. **Noticias** sends its search term to GDELT and displays article metadata and links; it does not fetch article bodies or verify incidents and attributions. **Exposición pública** searches no-key public feeds from CERT-EU (advisories, guidance, and threat intelligence), CISA, CERT-FR (alerts, advisories, threat intelligence, indicators, and news), CERT.at (warnings and roundups), CERT Polska, and the UK NCSC. It also reads the public INCIBE-CERT alert listing, queries GDELT for related news, and compares the search term locally against Ransomwhere.org's recent public ransomware victim claims. Ransomwhere results are cached for two minutes and attributed to Ransomwhere.org/Ransomware.live; a listed claim is not a verified breach. The app does not connect to `.onion` sites or download leaked files. GDELT results are cached for five minutes and requests are rate limited. The app has no authentication and is intended for localhost use; do not expose it to the Internet or shared networks.
+The dashboard follows the APTHunter layout with a persistent sidebar for **Análisis**, **Configuración**, **Informes**, **Noticias**, and **Exposición pública**, plus summary cards. The interface and all PDF reports (domain, email and username) can be switched between Spanish and English. Exports offer a TLP classification selector (TLP:CLEAR/GREEN/AMBER/RED, default TLP:AMBER): banner/watermark and metadata in the PDF, metadata in the hunter bundle, and a STIX marking definition on every object (TLP:CLEAR maps to the STIX 2.1 `white` value). TLP is a sharing instruction, not encryption. InfoHunter has no HTML report export. It lets you choose which sources to run, shows per-source progress and results, manages local PDF reports, and searches recent news coverage on demand. In **Configuración**, provider API keys can be added, replaced, or removed; the form masks values and stores them in the Git-ignored local `.env` file. Treat that file as a secret and do not share it. **Noticias** sends its search term to GDELT and displays article metadata and links; it does not fetch article bodies or verify incidents and attributions. **Exposición pública** searches no-key public feeds from CERT-EU (advisories, guidance, and threat intelligence), CISA, CERT-FR (alerts, advisories, threat intelligence, indicators, and news), CERT.at (warnings and roundups), CERT Polska, and the UK NCSC. It also reads the public INCIBE-CERT alert listing, queries GDELT for related news, and compares the search term locally against Ransomwhere.org's recent public ransomware victim claims. Ransomwhere results are cached for two minutes and attributed to Ransomwhere.org/Ransomware.live; a listed claim is not a verified breach. The app does not connect to `.onion` sites or download leaked files. GDELT results are cached for five minutes and requests are rate limited. The app has no authentication and is intended for localhost use; do not expose it to the Internet or shared networks.
 
 The repository's `.streamlit/config.toml` binds InfoHunter to `127.0.0.1:8504`, so the command above needs no port flag. The suite uses separate local ports:
 
@@ -232,10 +245,9 @@ Limits, deliberately:
   not UUIDv4 — that is the trade-off for stable ids). External references
   carry no `hashes`, because InfoHunter does not fetch the referenced
   content for the export.
-- **No marking is applied.** The bundle carries no TLP or other
-  `marking-definition`; review it before sharing, as with every export. It
-  is a one-way export: InfoHunter does not import STIX, and the PDF reports
-  are unchanged.
+- **TLP marking.** The analyst-selected TLP level (default
+  TLP:AMBER, inherited from bundle metadata when present) is applied
+  as a marking definition to every object.
 
 ## Domain snapshots and diff
 
@@ -245,6 +257,12 @@ Snapshots live in `data/domain-snapshots/` (Git-ignored; `INFOHUNTER_SNAPSHOT_DI
 
 A diff is evidence of what the selected sources returned at two moments, not proof of what changed on the domain: certificate-transparency logs are append-only and may lag, subdomain enumeration is incomplete, and DNS answers can vary by resolver. Verify the original context before acting on a change; a new subdomain or certificate does not by itself establish ownership, compromise or attribution.
 
+## Query history and comparison
+
+Every dashboard analysis (domain, email, username) and IP-reputation lookup is also recorded in a local, deletable query history (`osint/query_history.py`), extending the domain-snapshot idea to the other indicator kinds. Each entry stores bounded comparable facts per source — flattened `path=value` scalars from the result already produced; secret-shaped keys are never stored and source errors are recorded as state, not facts. After an analysis the dashboard summarizes changes since the previous query of the same indicator, and the **Historial / History** view lists recent queries, compares any two analyses of the same indicator per source (sources present in only one are reported as not comparable, with a warning when the selected sources differ), and deletes one query, one indicator's history, or everything (with confirmation).
+
+History lives in `data/query-history/` (Git-ignored; `INFOHUNTER_QUERY_HISTORY_DIR` overrides, `INFOHUNTER_QUERY_HISTORY=0` disables recording). Storage is bounded (50 entries per indicator, 200 indicators, oldest pruned) and files are named by the SHA-256 of kind+target so a directory listing does not reveal targets — but the target is stored inside the file so the History view can show it, which is exactly why it is deletable. A change reflects what the selected sources reported at two moments, not proof the indicator changed; a matching username or email record never proves identity.
+
 ## Data and privacy
 
 InfoHunter sends search terms to the providers and tools selected by each analyzer. The News tab sends its query to GDELT, which returns recent coverage references; read the linked publisher's report and do not treat a search result as confirmation. The Ransomwhere.org lookup downloads a cached list of recent public claims and matches the query locally; the query itself is not sent to that service. Review provider policies before use. Results can contain sensitive personal information; protect generated reports and delete them when they are no longer needed. Breach checks report exposure indicators without storing or displaying recovered password values.
@@ -252,6 +270,26 @@ InfoHunter sends search terms to the providers and tools selected by each analyz
 ## Contributing
 
 Pull requests and bug reports are welcome. For a new source integration, add its selection entry to the dashboard and analyzer, document its external tool or API key requirements, report progress and isolated failures, and test its structured output without network access.
+
+## Quality checks / Comprobaciones de calidad
+
+Lint (ruff) and a coverage threshold (60%, a ratchet set
+below the measured baseline) are configured in `pyproject.toml`; the
+bundle contract tests (`tests/test_bundle_contract.py`, synthetic and
+offline) check that this tool's `hunter.bundle/v1` output is accepted by
+CaseHunter/HunterSuite. Dev tools: `python -m pip install -r
+requirements-dev.txt`, then `python -m ruff check .` and
+`python -m coverage run -m unittest discover -s tests &&
+python -m coverage report`. Details, limits (E501/`ruff format` not yet
+enforced) and the exact CI workflow still to apply through the GitHub
+web UI: [docs/quality.md](docs/quality.md).
+
+Lint (ruff) y umbral de cobertura (60%, trinquete por
+debajo de la línea base medida) están en `pyproject.toml`; los tests de
+contrato del bundle (`tests/test_bundle_contract.py`, sintéticos y sin
+red) comprueban que la salida `hunter.bundle/v1` de esta herramienta la
+aceptan CaseHunter/HunterSuite. Detalle y workflow exacto pendiente de
+aplicar por la web de GitHub: [docs/quality.md](docs/quality.md).
 
 ## License
 

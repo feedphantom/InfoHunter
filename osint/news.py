@@ -2,22 +2,22 @@
 
 from __future__ import annotations
 
-import json
 import html
+import json
 import re
 import ssl
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-import requests
 
+import requests
 
 GDELT_DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 ALLOWED_TIMESPANS = {"24h", "7d", "30d", "3m"}
@@ -123,7 +123,7 @@ def format_gdelt_seendate(value) -> str:
     if not raw:
         return ""
     try:
-        timestamp = datetime.strptime(raw, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        timestamp = datetime.strptime(raw, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
     except ValueError:
         return raw
     try:
@@ -204,7 +204,7 @@ def _download_public_source(source_url):
         with urlopen(request, timeout=12, context=ssl.create_default_context()) as response:
             raw = response.read(MAX_FEED_BYTES + 1)
         if len(raw) > MAX_FEED_BYTES:
-            raise ValueError("la fuente supera el límite de tamaño")
+            raise ValueError("la fuente supera el límite de tamaño") from None
         return raw
 
 
@@ -346,17 +346,17 @@ def _plain_text(value):
 def _publication_date_sort_key(item):
     raw = str(item.get("Fecha", "")).strip()
     if not raw:
-        return datetime.min.replace(tzinfo=timezone.utc)
+        return datetime.min.replace(tzinfo=UTC)
     for parser in (
         lambda value: datetime.fromisoformat(value.replace("Z", "+00:00")),
         parsedate_to_datetime,
-        lambda value: datetime.strptime(value, "%d/%m/%Y").replace(tzinfo=timezone.utc),
+        lambda value: datetime.strptime(value, "%d/%m/%Y").replace(tzinfo=UTC),
     ):
         try:
             parsed = parser(raw)
             if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=timezone.utc)
-            return parsed.astimezone(timezone.utc)
+                parsed = parsed.replace(tzinfo=UTC)
+            return parsed.astimezone(UTC)
         except (TypeError, ValueError, OverflowError):
             continue
-    return datetime.min.replace(tzinfo=timezone.utc)
+    return datetime.min.replace(tzinfo=UTC)

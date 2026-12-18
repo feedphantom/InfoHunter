@@ -1,11 +1,11 @@
 """CLI resolution tests use inert files, never run optional tools or the network."""
-from contextlib import ExitStack
 import json
 import os
-from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from osint.tool_runner import require_tool, resolve_tool
@@ -52,8 +52,8 @@ class ToolResolutionTests(unittest.TestCase):
         self.which.assert_not_called()
 
     def test_uses_active_sysconfig_script_directory_before_path(self):
-        command = self.executable(self.configured, "holehe.exe")
-        self.assertEqual(resolve_tool("holehe"), command)
+        command = self.executable(self.configured, "sherlock.exe")
+        self.assertEqual(resolve_tool("sherlock"), command)
         self.which.assert_not_called()
 
     def test_path_fallback_is_absolute_and_absence_is_explicit(self):
@@ -72,7 +72,7 @@ class ToolResolutionTests(unittest.TestCase):
                 resolve_tool(command)
 
     def test_status_matches_environment_resolution_without_starting_tools(self):
-        for command in ("sherlock", "maigret", "holehe", "theHarvester"):
+        for command in ("sherlock", "maigret", "theHarvester"):
             self.executable(self.scripts, command + ".exe")
         with patch("subprocess.run") as run:
             self.assertTrue(all(optional_tool_status().values()))
@@ -89,9 +89,9 @@ class ToolResolutionTests(unittest.TestCase):
                 self.assertFalse(any(optional_tool_status().values()))
 
     def test_runners_use_environment_executables_with_no_path(self):
-        from osint import domain_analyzer, email_analyzer, username_analyzer
+        from osint import domain_analyzer, username_analyzer
         paths = {tool: self.executable(self.scripts, tool + ".exe")
-                 for tool in ("sherlock", "maigret", "holehe", "theHarvester")}
+                 for tool in ("sherlock", "maigret", "theHarvester")}
 
         def fake_run(command, **kwargs):
             self.assertIn(command[0], paths.values())
@@ -103,8 +103,6 @@ class ToolResolutionTests(unittest.TestCase):
             elif command[0] == paths["maigret"]:
                 folder = Path(command[command.index("--folderoutput") + 1])
                 (folder / "report_fixture-user.csv").write_text("exists,url_user\nClaimed,https://example.test/fixture-user\n")
-            elif command[0] == paths["holehe"]:
-                (Path(kwargs["cwd"]) / "holehe_fixture_person@example.com_results.csv").write_text("domain\nexample.test\n")
             else:
                 prefix = command[command.index("-f") + 1]
                 Path(prefix + ".json").write_text(json.dumps({"emails": ["person@example.test"]}))
@@ -113,9 +111,8 @@ class ToolResolutionTests(unittest.TestCase):
         with patch.dict(os.environ, {"PATH": "", "THEHARVESTER_API_KEYS_PATH": ""}), patch("osint.harvester_config.config_candidates", return_value=[self.root / "missing.yaml"]), patch("osint.domain_analyzer.importlib.util.find_spec", return_value=None), patch("subprocess.run", side_effect=fake_run) as run:
             self.assertEqual(username_analyzer.analyze_with_sherlock("fixture-user"), ["https://example.test/fixture-user"])
             self.assertEqual(username_analyzer.analyze_with_maigret("fixture-user"), ["https://example.test/fixture-user"])
-            self.assertEqual(email_analyzer.analyze_holehe("person@example.com"), ["example.test"])
             self.assertEqual(domain_analyzer.theharvester_search("example.test")["emails"], ["person@example.test"])
-        self.assertEqual(run.call_count, 4)
+        self.assertEqual(run.call_count, 3)
 
 
 if __name__ == "__main__":

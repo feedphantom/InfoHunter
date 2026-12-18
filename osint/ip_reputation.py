@@ -59,6 +59,13 @@ def render_ip_reputation_tab() -> None:
                 raise ValueError("IP lookup returned a different indicator")
             results = st.session_state.setdefault("ip_reputation_results", {})
             results[finding["id"]] = validated
+            # Local, deletable query history (same store as analyses).
+            try:
+                from osint.query_history import record_query
+                record_query("ip", target,
+                             {finding.get("source", "ip"): finding})
+            except Exception:  # noqa: BLE001 - history must not break lookup
+                pass
             while len(results) > 50:
                 results.pop(next(iter(results)))
 
@@ -76,8 +83,8 @@ def render_ip_reputation_tab() -> None:
 
 
 def _render_result_bundle(saved, target, entity_type, key_prefix):
-    from hunter_common import make_bundle
     from hunter_bridge import index_bundle, render_case_handoff
+    from hunter_common import make_bundle
     try:
         findings = [finding for bundle in saved for finding in bundle["findings"]]
         bundle = make_bundle("InfoHunter", findings,

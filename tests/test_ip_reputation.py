@@ -1,15 +1,16 @@
 """IP section tests use synthetic API values and a stubbed external adapter."""
-from contextlib import ExitStack
 import os
 import sys
-from pathlib import Path
 import tempfile
-from types import ModuleType
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock, patch
 
 from dotenv import dotenv_values
 from streamlit.testing.v1 import AppTest
+
 from hunter_common import make_bundle
 from osint.config import save_api_keys
 from osint.ip_reputation import public_ip
