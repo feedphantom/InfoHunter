@@ -20,8 +20,11 @@ class NewsDashboardTests(unittest.TestCase):
 
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.sidebar.radio[0].label, "Sección")
-        self.assertEqual(len(app.sidebar.radio[0].options), 7)
+        # 9 sections: Historial (query history) and Importar CTI both landed.
+        self.assertEqual(len(app.sidebar.radio[0].options), 9)
         self.assertIn("🗺️ Mapa de víctimas", app.sidebar.radio[0].options)
+        self.assertIn("🕘 Historial", app.sidebar.radio[0].options)
+        self.assertIn("📥 Importar CTI", app.sidebar.radio[0].options)
         self.assertEqual(len(app.metric), 4)
 
     def test_public_exposure_section_renders_without_searching(self):

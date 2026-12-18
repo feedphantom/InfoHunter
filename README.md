@@ -37,7 +37,7 @@ On macOS/Linux, start it with `bash run.sh` (equivalent of `run.ps1` on Windows;
 - Query public IPv4/IPv6 reputation with AbuseIPDB, routing context with RIPEstat and BGPView, and observed ports/CPEs/vulnerabilities with Shodan InternetDB from the IP reputation dashboard section.
 - Check a URL, domain or hash against abuse.ch URLhaus and ThreatFox, and match a URL locally against the OpenPhish community feed, from the same dashboard section.
 - See local cross-enrichment warnings when a domain, email, username or IP already appears in prior Hunter suite cases or findings.
-- Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)).
+- Export completed analyses, public-exposure results and IP reputation lookups as a STIX 2.1 bundle for CTI tools, with every finding labeled unverified (see [STIX 2.1 export](#stix-21-export)), and preview third-party STIX 2.1/MISP files as unverified bundles for case handoff (see [STIX 2.1 and MISP import](#stix-21-and-misp-import)).
 - Keep a bounded local snapshot after each domain analysis and see what changed since the previous one: new or vanished subdomains, changed DNS records, and new, expired or vanished crt.sh certificates.
 
 Some providers require API keys. Sources without configured keys report their own status while other sources can continue.
@@ -249,6 +249,25 @@ Limits, deliberately:
   TLP:AMBER, inherited from bundle metadata when present) is applied
   as a marking definition to every object.
 
+## STIX 2.1 and MISP import
+
+**📥 Importar CTI / Import CTI** reads a third-party STIX 2.1 bundle or
+MISP event export locally (maximum 10 MiB, 5,000 objects/attributes) and
+previews it as a `hunter.bundle/v1` bundle: entities and findings tables,
+redaction/skip counts and warnings, then the usual case handoff to
+CaseHunter or a bundle download. InfoHunter stores nothing from the file
+beyond the shared search index entry the handoff creates.
+
+Trust is not imported: **everything is unverified with unassessed
+confidence**, whatever the file claims — STIX `confidence`/labels and MISP
+`to_ids`/distribution/published state are kept only as source-declared
+provenance, and actor/malware names stay source labels, never attribution.
+Local paths and credential-looking values are redacted, URLs with embedded
+credentials are dropped and never downloaded, unknown/custom properties
+are not copied, revoked/deleted records are skipped, and MISP attachment
+payloads are never imported. Review provenance before sending anything to
+a case or acting on an indicator.
+
 ## Domain snapshots and diff
 
 After a domain analysis in the dashboard or CLI, InfoHunter saves a local snapshot of what the selected sources reported — subdomains (crt.sh, Sublist3r, theHarvester), DNS records (resolver and Google DoH A answers) and certificate-transparency certificates from the new `certificates_crtsh` source, which shares one crt.sh response with the subdomain source. On the next analysis of the same domain, the dashboard shows **Cambios desde el último análisis / Changes since the last analysis**: subdomains that appeared or vanished, DNS records added or removed per type, and certificates that are new, expired since the previous snapshot, or no longer listed. The CLI prints a one-line summary of the same diff.
@@ -257,6 +276,12 @@ Snapshots live in `data/domain-snapshots/` (Git-ignored; `INFOHUNTER_SNAPSHOT_DI
 
 A diff is evidence of what the selected sources returned at two moments, not proof of what changed on the domain: certificate-transparency logs are append-only and may lag, subdomain enumeration is incomplete, and DNS answers can vary by resolver. Verify the original context before acting on a change; a new subdomain or certificate does not by itself establish ownership, compromise or attribution.
 
+## Query history and comparison
+
+Every dashboard analysis (domain, email, username) and IP-reputation lookup is also recorded in a local, deletable query history (`osint/query_history.py`), extending the domain-snapshot idea to the other indicator kinds. Each entry stores bounded comparable facts per source — flattened `path=value` scalars from the result already produced; secret-shaped keys are never stored and source errors are recorded as state, not facts. After an analysis the dashboard summarizes changes since the previous query of the same indicator, and the **Historial / History** view lists recent queries, compares any two analyses of the same indicator per source (sources present in only one are reported as not comparable, with a warning when the selected sources differ), and deletes one query, one indicator's history, or everything (with confirmation).
+
+History lives in `data/query-history/` (Git-ignored; `INFOHUNTER_QUERY_HISTORY_DIR` overrides, `INFOHUNTER_QUERY_HISTORY=0` disables recording). Storage is bounded (50 entries per indicator, 200 indicators, oldest pruned) and files are named by the SHA-256 of kind+target so a directory listing does not reveal targets — but the target is stored inside the file so the History view can show it, which is exactly why it is deletable. A change reflects what the selected sources reported at two moments, not proof the indicator changed; a matching username or email record never proves identity.
+
 ## Data and privacy
 
 InfoHunter sends search terms to the providers and tools selected by each analyzer. The News tab sends its query to GDELT, which returns recent coverage references; read the linked publisher's report and do not treat a search result as confirmation. The Ransomwhere.org lookup downloads a cached list of recent public claims and matches the query locally; the query itself is not sent to that service. Review provider policies before use. Results can contain sensitive personal information; protect generated reports and delete them when they are no longer needed. Breach checks report exposure indicators without storing or displaying recovered password values.
@@ -264,6 +289,8 @@ InfoHunter sends search terms to the providers and tools selected by each analyz
 ## Contributing
 
 Pull requests and bug reports are welcome. For a new source integration, add its selection entry to the dashboard and analyzer, document its external tool or API key requirements, report progress and isolated failures, and test its structured output without network access.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full ground rules (local-first, no automatic attribution, synthetic data only, ES/EN strings) and PR checklist. Security reports follow [SECURITY.md](SECURITY.md): private first, synthetic reproducers only.
 
 ## Quality checks / Comprobaciones de calidad
 

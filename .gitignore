@@ -210,6 +210,7 @@ __marimo__/
 
 # Local domain snapshot histories (targets are hashed in filenames)
 /data/domain-snapshots/
+/data/query-history/
 
 # reports PDF files
 /reports/*.pdf
