@@ -10,6 +10,8 @@ Use it only for investigations you are authorized to perform. Findings from thir
 
 ![InfoHunter local OSINT dashboard](assets/infohunter-overview.png)
 
+![InfoHunter second view](assets/infohunter-second-view.png)
+
 ## Part of the Hunter suite
 
 InfoHunter is one of seven local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
