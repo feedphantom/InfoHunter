@@ -891,6 +891,7 @@ def _direct_host_probe(host: str, port: int) -> dict:
     if not addresses:
         raise LookupError('No se pudo resolver el host introducido / The entered host could not be resolved')
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     raw_socket = socket.create_connection((addresses[0], port), timeout=TIMEOUT)
     try:
         with context.wrap_socket(raw_socket, server_hostname=host) as tls:
@@ -902,7 +903,6 @@ def _direct_host_probe(host: str, port: int) -> dict:
                 'tls_version': tls.version() or '',
                 'cipher': (tls.cipher() or ('',))[0],
                 'certificate_sha256': hashlib.sha256(der).hexdigest() if der else '',
-                'certificate_sha1': hashlib.sha1(der).hexdigest() if der else '',
                 'certificate_subject': _bounded_text(
                     ', '.join(f'{key}={value}' for part in certificate.get('subject', ())
                               for key, value in part), 500),
