@@ -1,4 +1,6 @@
-"""Shared low-level PDF helpers and ReportLab exports."""
+"""Low-level PDF helpers; the shared report template is
+``osint.report_template`` (cover, contents, TLP banner/watermark,
+header/footer) and classification lives in ``osint.tlp``."""
 
 from datetime import datetime
 import os
