@@ -83,7 +83,8 @@ st.sidebar.selectbox(
     format_func=lambda value: "Español" if value == "es" else "English",
     key="ui_language",
 )
-st.sidebar.image(str(_icon), width=56) if _icon else None
+if _icon:
+    st.sidebar.image(str(_icon), width=56)
 st.sidebar.title("InfoHunter")
 st.sidebar.caption(tr("Análisis OSINT local para dominios, emails y nombres de usuario."))
 st.sidebar.divider()
