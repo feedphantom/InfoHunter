@@ -138,7 +138,7 @@ class IPReputationTests(unittest.TestCase):
         app.query_params.update({"section": "ip-reputation", "ip": "http://127.0.0.1", "lang": "en", "keep": "fixture"})
         app.run()
         self.assertFalse(app.exception)
-        self.assertTrue(any("valid IPv4 or IPv6" in item.value for item in app.error))
+        self.assertTrue(any("valid IPv4 or IPv6" in item.value for item in app.markdown))
         self.assertEqual(app.text_input(key="ip_reputation_target").value, "")
         self.assertEqual(set(app.query_params), {"keep"})
         self.adapter.render_enrichment.assert_not_called()

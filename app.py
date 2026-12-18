@@ -19,6 +19,7 @@ from dashboard import (
 from hunter_common import brand_css, brand_icon_path, render_brand_footer, render_brand_header
 from i18n import translate as tr
 from osint.ip_reputation import public_ip, render_ip_reputation_tab
+from ui_states import error_state, render_ui_preferences
 
 load_dotenv(find_dotenv())
 
@@ -83,6 +84,7 @@ st.sidebar.selectbox(
     format_func=lambda value: "Español" if value == "es" else "English",
     key="ui_language",
 )
+render_ui_preferences()
 if _icon:
     st.sidebar.image(str(_icon), width=56)
 st.sidebar.title("InfoHunter")
@@ -143,7 +145,7 @@ st.sidebar.warning(tr("Interfaz sin autenticación. Mantén InfoHunter en localh
 render_brand_header("InfoHunter", tr("Análisis OSINT local para dominios, emails y nombres de usuario."))
 link_error = st.session_state.pop("ip_reputation_link_error", None)
 if link_error:
-    st.error(link_error)
+    error_state(link_error)
 st.info(tr("Esta interfaz no incluye autenticación: mantenla en localhost y no la expongas a Internet o a redes compartidas."))
 
 exposure_result = st.session_state.get("public_exposure_result", {})
