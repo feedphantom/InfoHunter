@@ -5,10 +5,9 @@ Importing this module neither creates data nor starts network requests.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-import html
 import json
 import os
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 SCHEMA = "hunter.bundle/v1"
@@ -18,7 +17,7 @@ SEVERITIES = {"info", "low", "medium", "high", "critical"}
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def safe_web_url(value: object) -> str:
@@ -205,6 +204,7 @@ def render_brand_footer(name: str) -> None:
 
 def setup_page(name: str, subtitle: str, icon: str = "🔎") -> None:
     import streamlit as st
+
     # Trust the operating system CA store, including managed Windows roots.
     # TLS certificate validation stays enabled for every provider.
     import truststore

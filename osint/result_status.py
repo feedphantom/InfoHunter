@@ -2,7 +2,6 @@
 
 from osint.results import SourceResult, SourceState
 
-
 _STATE_LABELS = {
     SourceState.SUCCESS: "Completado · con hallazgos",
     SourceState.EMPTY: "Completado · sin hallazgos",

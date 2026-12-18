@@ -1,0 +1,2 @@
+# Optional extra [pdf]: PDF report generation.
+reportlab==4.4.4

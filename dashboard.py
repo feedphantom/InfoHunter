@@ -1,29 +1,28 @@
 """Streamlit dashboard sections for InfoHunter."""
 
-from datetime import datetime
-from pathlib import Path
 import json
 import os
 import sqlite3
 import time
+from datetime import datetime
+from pathlib import Path
 
 import streamlit as st
 
-from osint.config import API_KEYS, Settings, save_api_keys
-from osint.results import SourceResult
+from i18n import translate as tr
 from osint import domain_analyzer, email_analyzer, report_generator, username_analyzer
+from osint.config import API_KEYS, Settings, save_api_keys
 from osint.input_validation import validate_target
 from osint.news import (
     fetch_public_advisory_feeds,
     filter_public_advisories,
     search_news,
 )
-from osint.result_status import source_status
-from osint.tool_status import harvester_key_file_status, optional_tool_status
 from osint.ransomwhere import fetch_recent_victims, search_recent_victims
-from i18n import translate as tr
+from osint.result_status import source_status
+from osint.results import SourceResult
 from osint.tlp import DEFAULT_TLP, TLP_LEVELS
-
+from osint.tool_status import harvester_key_file_status, optional_tool_status
 
 ROOT_DIR = Path(__file__).resolve().parent
 REPORTS_DIR = ROOT_DIR / "reports"
@@ -94,7 +93,7 @@ SOURCE_OPTIONS = {
         "shodan", "virustotal",
     ],
     "Email": ["gravatar_profile", "openpgp_key", "github_email", "disposable_domain",
-              "email_dns", "hibp", "breachdirectory", "holehe", "intelx"],
+              "email_dns", "hibp", "breachdirectory", "intelx"],
     "Usuario": ["github_profile", "gitlab_profile", "keybase_profile",
                 "whatsmyname_profiles", "sherlock_profiles", "maigret_profiles"],
 }
@@ -378,8 +377,8 @@ def render_analysis_tab() -> None:
             tr("Clasificación TLP de la exportación"), TLP_LEVELS,
             index=TLP_LEVELS.index(DEFAULT_TLP), key="analysis_export_tlp",
             help=tr("Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado."))
-        from osint.bundles import analysis_bundle
         from hunter_bridge import find_prior_mentions, render_prior_mentions
+        from osint.bundles import analysis_bundle
         bundle = analysis_bundle(kind, normalized_target, result, saved.get("started_at"), tlp=export_tlp)
         mentions = saved.get("cross_enrichment")
         if mentions is None:  # Result saved before cross-enrichment existed.
@@ -720,8 +719,8 @@ def render_public_exposure_tab() -> None:
         tr("Clasificación TLP de la exportación"), TLP_LEVELS,
         index=TLP_LEVELS.index(DEFAULT_TLP), key="exposure_export_tlp",
         help=tr("Se imprime en el PDF, en los metadatos del PDF y del bundle y como marking definition en STIX. Es una instrucción de compartición, no un control técnico: el fichero no va cifrado."))
-    from osint.bundles import exposure_bundle
     from hunter_bridge import index_bundle, render_case_handoff
+    from osint.bundles import exposure_bundle
     bundle = exposure_bundle(result, tlp=export_tlp)
     if bundle.get("findings"):
         try:
