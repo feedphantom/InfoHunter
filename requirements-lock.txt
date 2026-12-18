@@ -63,7 +63,7 @@ tornado==6.6.2
 typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-watchdog==6.0.0
+watchdog==7.1.1
 xlsxwriter==3.3.5
 
 PyYAML==6.0.4; python_version < "3.14"
