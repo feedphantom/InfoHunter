@@ -1,6 +1,5 @@
 """Synthetic, offline tests for the unified PDF template and TLP."""
 import base64
-import importlib.util as _ilu
 import json
 import re
 import tempfile
@@ -9,6 +8,9 @@ import zlib
 from pathlib import Path
 
 from osint.bundles import analysis_bundle, exposure_bundle
+from osint.pdf_domain import generate_osint_pdf_domain
+from osint.pdf_email import generate_osint_pdf_email
+from osint.pdf_username import generate_osint_pdf_username
 from osint.stix_export import export_stix
 from osint.tlp import DEFAULT_TLP, normalize_tlp
 
@@ -38,9 +40,7 @@ class PdfTemplateTlpTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_tlp("TLP:PURPLE")
 
-    @unittest.skipUnless(_ilu.find_spec("reportlab"), "reportlab not installed (optional extra [pdf])")
     def test_domain_pdf_tlp_contents_sources_unverified(self):
-        from osint.pdf_domain import generate_osint_pdf_domain
         with tempfile.TemporaryDirectory() as output_dir:
             path = generate_osint_pdf_domain(
                 "example.test", {}, {}, [], [], {}, {}, [], {}, {},
@@ -54,9 +54,7 @@ class PdfTemplateTlpTests(unittest.TestCase):
             self.assertIn(needle, text)
         self.assertIn(b"Keywords (TLP:RED", data)
 
-    @unittest.skipUnless(_ilu.find_spec("reportlab"), "reportlab not installed (optional extra [pdf])")
     def test_email_pdf_omits_credential_values_and_previews(self):
-        from osint.pdf_email import generate_osint_pdf_email
         with tempfile.TemporaryDirectory() as output_dir:
             path = generate_osint_pdf_email(
                 "person@example.test",
@@ -78,9 +76,7 @@ class PdfTemplateTlpTests(unittest.TestCase):
         self.assertNotIn("SHOULD-NOT-APPEAR", text)
         self.assertNotIn("SECRET-PREVIEW", text)
 
-    @unittest.skipUnless(_ilu.find_spec("reportlab"), "reportlab not installed (optional extra [pdf])")
     def test_username_pdf_spanish_unverified(self):
-        from osint.pdf_username import generate_osint_pdf_username
         with tempfile.TemporaryDirectory() as output_dir:
             path = generate_osint_pdf_username(
                 "synthetic-user", ["https://example.test/u"], [],

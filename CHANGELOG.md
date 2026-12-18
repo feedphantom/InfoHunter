@@ -24,6 +24,9 @@ been published yet.
   metadata in the PDF, `tlp`/`classification` bundle metadata, and a
   STIX 2.1 marking definition on every object. Sharing instruction
   only; files are not encrypted.
+
+### Added
+
 - Keyless email/username sources in **Análisis**: GitLab and Keybase public
   profiles and an opt-in, bounded WhatsMyName site check (150 sites,
   cached dataset, username sent as profile-page GET, no registrations or
