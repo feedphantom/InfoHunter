@@ -113,7 +113,7 @@ def _fetch_crtsh(domain):
     try:
         response = requests.get(
             "https://crt.sh/",
-            params={"q": f"%.{domain}", "output": "json"},
+            params={"q": f"%.{domain}", "output": "json", "deduplicate": "Y"},
             timeout=15,
         )
         if response.status_code == 200:
@@ -404,39 +404,64 @@ def shodan_scan(domain):
 def vt_domain_report(domain):
     """
     Uses VirusTotal to get domain reputation and relations.
+
+    Opt-in only: without VT_API_KEY nothing is queried. Only the existing
+    domain report is read; nothing is submitted for scanning. A local
+    in-process rate limit (shared with the indicator section) guards the
+    free public API quota of 4 requests/minute, and the key is redacted
+    from any error text.
     """
     print(f"{CYAN}[INFO] Querying VirusTotal for {domain}...{RESET}")
     api_key = get_api_key("VT_API_KEY")
     if not api_key:
         print(f"{YELLOW}[WARN] VT_API_KEY not set in environment variables.{RESET}")
         return {"error": "VT_API_KEY not set in environment variables."}
+    from hunter_osint import LookupError, check_provider_rate_limit
+    try:
+        check_provider_rate_limit("virustotal")
+    except LookupError as error:
+        return {"error": str(error)}
     url = f"https://www.virustotal.com/api/v3/domains/{domain}"
     headers = {"x-apikey": api_key}
     try:
-        r = requests.get(url, headers=headers, timeout=20)
+        r = requests.get(url, headers=headers, timeout=20, allow_redirects=False)
+        if r.status_code == 404:
+            return {"error": "VirusTotal has no report for this domain; absence does not establish safety."}
+        if r.status_code == 429:
+            return {"error": "VirusTotal free quota or rate limit reached; retry later."}
         r.raise_for_status()
         print(f"{GREEN}[SUCCESS] VirusTotal query complete.{RESET}")
         return r.json()
     except Exception as e:
-        print(f"{RED}[ERROR] VirusTotal query failed: {e}{RESET}")
-        return {"error": str(e)}
+        message = str(e).replace(api_key, "[redacted]")
+        print(f"{RED}[ERROR] VirusTotal query failed: {message}{RESET}")
+        return {"error": message}
 
 
 # --- Wayback Machine (historical snapshots) ---
 def get_wayback_snapshots(domain):
     """
-    Retrieves historical snapshots from the Wayback Machine.
+    Retrieves a bounded URL history from the Wayback Machine CDX index.
+
+    One collapsed row per archived URL under the domain (subdomains
+    included), capped at 200 rows; the expansive, structured variant lives
+    in the indicator section (``wayback_cdx``).
     """
     print(f"{CYAN}[INFO] Querying Wayback Machine for {domain}...{RESET}")
     url = "https://web.archive.org/cdx/search/cdx"
     try:
-        r = requests.get(url, params={"url": domain, "output": "json"}, timeout=20)
+        r = requests.get(url, params={
+            "url": domain, "matchType": "domain", "output": "json",
+            "fl": "timestamp,original,statuscode,mimetype,digest",
+            "collapse": "urlkey", "limit": 200,
+        }, timeout=20)
         if r.status_code == 200:
             data = r.json()
+            rows = data[1:] if isinstance(data, list) and len(data) > 1 else []
             print(
-                f"{GREEN}[SUCCESS] Wayback Machine returned {len(data)-1} snapshots.{RESET}"
+                f"{GREEN}[SUCCESS] Wayback Machine returned {len(rows)} snapshots.{RESET}"
             )
-            return data[1:] if len(data) > 1 else []
+            return rows[:200]
         print(f"{YELLOW}[WARN] Wayback Machine returned status {r.status_code}.{RESET}")
         return []
     except Exception as e:

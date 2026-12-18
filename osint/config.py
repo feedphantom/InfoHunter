@@ -16,6 +16,9 @@ API_KEYS = {
     "HUNTER_API_KEY": "Hunter.io",
     "ABUSEIPDB_API_KEY": "AbuseIPDB",
     "ABUSECH_AUTH_KEY": "abuse.ch (URLhaus/ThreatFox)",
+    "URLSCAN_API_KEY": "urlscan.io",
+    "CIRCL_PDNS_USERNAME": "CIRCL Passive DNS (usuario)",
+    "CIRCL_PDNS_PASSWORD": "CIRCL Passive DNS (clave)",
 }
 
 
