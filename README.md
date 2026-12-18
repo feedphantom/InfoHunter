@@ -1,5 +1,7 @@
 # InfoHunter
 
+<img src="assets/infohunter-icon.svg" width="72" alt="InfoHunter icon">
+
 [![Tests](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/feedphantom/InfoHunter/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 InfoHunter is a Python OSINT toolkit for analyzing public information about usernames, email addresses, and domains. It provides a command-line interface and a local Streamlit dashboard, and can create PDF reports.
@@ -10,15 +12,18 @@ Use it only for investigations you are authorized to perform. Findings from thir
 
 ## Part of the Hunter suite
 
-InfoHunter is one of six local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
+InfoHunter is one of seven local-first CTI tools that exchange findings as `hunter.bundle/v1` bundles. The rest of the suite:
 
-- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
+- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
 - [APTHunter](https://github.com/feedphantom/APTHunter) — MITRE ATT&CK group and technique context
+- [WatchHunter](https://github.com/feedphantom/WatchHunter) — public-source monitoring and alerts
 - [DetectionHunter](https://github.com/feedphantom/DetectionHunter) — Windows/Sysmon log review and indicator matching
 - [CaseHunter](https://github.com/feedphantom/CaseHunter) — local investigation cases and evidence
-- [HunterSuite](https://github.com/feedphantom/HunterSuite) — launcher, shared search and backups for the suite
+- [ReverseHunter](https://github.com/feedphantom/ReverseHunter) — static triage of PE/ELF/Mach-O files and sandbox-report ingest; samples are never executed
 
-See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all six tools.
+See the [end-to-end demo](https://github.com/feedphantom/HunterSuite/tree/main/examples/demo) for a synthetic case that walks through all seven tools. Releases: [InfoHunter releases](https://github.com/feedphantom/InfoHunter/releases) · [HunterSuite releases](https://github.com/feedphantom/HunterSuite/releases).
+
+On macOS/Linux, start it with `bash run.sh` (equivalent of `run.ps1` on Windows; `bash run.sh --install-only` only prepares `.venv`). It serves on `http://127.0.0.1:8504`. For a reproducible install of the pinned stack, `requirements-lock.txt` freezes the full dependency set (see the header of that file for the Python versions it covers); `requirements.txt` remains the direct-dependency list.
 
 ## Features
 
