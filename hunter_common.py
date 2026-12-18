@@ -159,7 +159,7 @@ def app_version() -> str:
 def brand_css(name: str) -> str:
     accent = BRAND.get(name, {}).get("accent", "#ff4b62")
     return f"""<style>
-      .block-container {{max-width:1450px;padding-top:2rem;padding-bottom:3rem;}}
+      .block-container {{max-width:1450px;padding-top:4.25rem;padding-bottom:3rem;}}
       h1 {{letter-spacing:-.04em;}} h2 {{letter-spacing:-.02em;}}
       [data-testid="stMetric"] {{background:#25262f;border:1px solid #34363f;
         border-top:3px solid {accent};padding:1rem 1.15rem;border-radius:.85rem;}}
