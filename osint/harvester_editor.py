@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+
 import streamlit as st
 
 from i18n import translate as tr

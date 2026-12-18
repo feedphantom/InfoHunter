@@ -1,8 +1,14 @@
 """Username PDF report renderer."""
 from osint.pdf_common import (
-    HexColor, Table, TableStyle, canvas, colors, datetime, inch, letter,
-    stringWidth, col_widths, _fit_pdf_line, _report_path,
+    HexColor,
+    _fit_pdf_line,
+    _report_path,
+    canvas,
+    datetime,
+    inch,
+    letter,
 )
+
 
 def generate_osint_pdf_username(
     username, sherlock_results, maigret_results, output_dir="reports"

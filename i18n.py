@@ -2,7 +2,6 @@
 
 import streamlit as st
 
-
 TRANSLATIONS = {
     'Sin clave: GitHub/GitLab/Keybase reciben el username; Gravatar solo el hash MD5 del correo (nunca en claro); keys.openpgp.org y la búsqueda de GitHub reciben el correo; los dominios desechables se comparan en local contra una lista descargada y MX/SPF/DMARC solo envía el dominio. WhatsMyName (no seleccionado por defecto) envía el username como página de perfil a hasta 150 sitios del dataset público, con concurrencia acotada; no registra cuentas ni dispara recuperaciones. Un username coincidente no prueba identidad.': 'No key needed: GitHub/GitLab/Keybase receive the username; Gravatar only the email MD5 hash (never in clear); keys.openpgp.org and GitHub search receive the email; disposable domains are matched locally against a downloaded list and MX/SPF/DMARC sends only the domain. WhatsMyName (not selected by default) sends the username as a profile-page request to up to 150 sites from the public dataset, with bounded concurrency; it never registers accounts or triggers recoveries. A matching handle does not prove identity.',
     "Cambios desde el último análisis": "Changes since the last analysis",
@@ -162,7 +161,6 @@ TRANSLATIONS = {
     "Abrir ↗": "Open ↗",
     "Medio": "Publisher",
     "Fecha y hora (Madrid)": "Date and time (Madrid)",
-    "Idioma": "Language",
     "País de la fuente": "Source country",
     "GDELT no encontró artículos para esta consulta y periodo.": "GDELT found no articles for this query and time period.",
     "GDELT indexa cobertura reciente (hasta 3 meses en la lista de artículos). Verifica las fuentes originales antes de tomar decisiones.": "GDELT indexes recent coverage (up to 3 months in the article list). Verify original sources before making decisions.",
@@ -233,10 +231,8 @@ TRANSLATIONS = {
     "GDELT no devolvió JSON válido para esta búsqueda.": "GDELT did not return valid JSON for this search.",
     "La respuesta de GDELT no contiene una lista de artículos válida.": "The GDELT response does not contain a valid article list.",
     "Escribe un dominio, organización o grupo para buscar avisos.": "Enter a domain, organization, or group to search advisories.",
-    "Escribe un dominio, organización o grupo para buscar.": "Enter a domain, organization, or group to search.",
     "{count} fuente(s) requieren atención. Sus detalles aparecen abiertos debajo.": "{count} source(s) need attention. Their details are expanded below.",
     "El resultado anterior corresponde a {kind} y a {target}, o a otra selección de fuentes. Pulsa «Analizar» para actualizarlo.": "The previous result is for {kind} and {target}, or a different source selection. Click ‘Analyze’ to update it.",
-    "La fuente terminó sin resultados.": "The source completed with no results.",
     "La ruta no es válida para este sistema operativo.": "The path is not valid for this operating system.",
     "No se puede leer el archivo. Revisa la ruta y los permisos.": "The file cannot be read. Check its path and permissions.",
     "El YAML no es válido o contiene claves duplicadas. Corrige el archivo y vuelve a cargarlo.": "The YAML is invalid or contains duplicate keys. Fix the file and load it again.",

@@ -53,7 +53,7 @@ Results can be downloaded as `hunter.bundle/v1`, indexed in HunterSuite and sent
 
 ## Requirements and setup
 
-InfoHunter requires Python 3.11 or later. The pinned NumPy dependency does not support Python 3.9 or 3.10. Python 3.14 also installs theHarvester automatically from its pinned upstream revision; Python 3.11–3.13 skip that dependency. Install the Python dependencies from the repository root:
+InfoHunter requires Python 3.11 or later. Dependencies are direct-only (no transitive freeze): `requirements.txt` is the slim core, and the heavyweight optional tools live in extras — `[osint-tools]` (`requirements-osint-tools.txt`: Sublist3r, pyhunter, shodan, intelx, Sherlock, Maigret and, on Python 3.14, theHarvester from a pinned upstream revision) and `[pdf]` (`requirements-pdf.txt`: ReportLab). See `pyproject.toml`. Install the core from the repository root:
 
 ```bash
 python -m venv .venv
@@ -75,13 +75,21 @@ cp .env.example .env
 
 On Windows, use `Copy-Item .env.example .env`. Keep `.env` private and never commit it.
 
-The requirements install Sherlock, Maigret, and Holehe from Python package distributions, so you do not need to clone or download their repositories separately. With Python 3.14, pip also fetches and installs theHarvester from a pinned GitHub revision as part of the same command; Git must be installed and available on `PATH`. Python 3.11–3.13 skip the theHarvester dependency. Activate InfoHunter's virtual environment before running the app; its `Scripts` (Windows) or `bin` (macOS/Linux) directory then provides the commands these analyzers use. You can verify them with `sherlock --version`, `maigret --version`, `holehe --help`, and, on Python 3.14, `theHarvester -h`.
+For the full feature set also install the optional extras:
+
+```bash
+python -m pip install -r requirements-osint-tools.txt -r requirements-pdf.txt
+```
+
+Without them InfoHunter still runs: the affected sources report "not installed" with the exact install command instead of failing, and PDF generation asks for the `[pdf]` extra. A HunterSuite install installs core + both optional files automatically, so a suite install keeps every feature. With Python 3.14, the `[osint-tools]` extra also fetches theHarvester from a pinned GitHub revision; Git must be installed and available on `PATH`. Python 3.11–3.13 skip that dependency. Activate InfoHunter's virtual environment before running the app; its `Scripts` (Windows) or `bin` (macOS/Linux) directory then provides the commands these analyzers use. You can verify them with `sherlock --version`, `maigret --version`, and, on Python 3.14, `theHarvester -h`.
+
+**Holehe was removed.** It checks whether an email is registered on a service by probing that service's password-recovery flow, which is not passive: it can trigger recovery emails to the target. That crosses InfoHunter's passive-OSINT line, so the dependency, the source and its dashboard entry are gone (a stub remains so old callers get an explicit error; legacy results still render). Passive alternatives already in the tool: Gravatar/OpenPGP/GitHub/GitLab/Keybase profile checks, disposable-domain and MX/SPF/DMARC checks, and opt-in WhatsMyName username profiles.
 
 InfoHunter resolves the optional tools in its running Python environment first (`Scripts` on Windows or `bin` on Linux/macOS), then falls back to `PATH`. The analyzers use the resolved executable's absolute path, so launching InfoHunter with its virtual environment's Python works even when the parent terminal has another environment active. The Settings availability table uses the same resolution; an importable theHarvester also counts as available because its runner supports the Python package directly. The check does not execute the tools or contact their sources.
 
 InfoHunter uses the operating system's certificate store for verified HTTPS requests. This lets it trust certificates managed by your organization when they are installed in the OS trust store; TLS verification remains enabled.
 
-The current theHarvester release requires Python 3.14. On Python 3.14 it is installed from a pinned upstream revision by `requirements.txt`; the official documentation also describes Kali and standalone source installation options.
+The current theHarvester release requires Python 3.14. On Python 3.14 it is installed from a pinned upstream revision by the `[osint-tools]` extra (`requirements-osint-tools.txt`); the official documentation also describes Kali and standalone source installation options.
 
 Some theHarvester sources need provider credentials in its own `api-keys.yaml`. In **Configuración / Settings**, the **theHarvester · api-keys.yaml** editor can load, edit, create and select this file. InfoHunter's own provider keys remain separate from theHarvester's YAML.
 
@@ -106,13 +114,13 @@ export THEHARVESTER_API_KEYS_PATH='/home/user/config/theharvester/api-keys.yaml'
 
 Keep populated credential files outside shared repositories. Common `api-key(s).yaml/.yml` names and editor temporary/lock files are ignored by this project; a custom filename in another repository is governed by that repository's ignore rules. The suite's exports and backup system do not collect this external credential file. See the official [API-key configuration guide](https://github.com/laramies/theHarvester/blob/master/docs/wiki/Configuration-and-API-Keys.md) for provider fields.
 
-See the official projects for [Sherlock](https://github.com/sherlock-project/sherlock), [Maigret](https://github.com/soxoj/maigret), and [Holehe](https://github.com/megadose/holehe) for platform-specific options and troubleshooting.
+See the official projects for [Sherlock](https://github.com/sherlock-project/sherlock) and [Maigret](https://github.com/soxoj/maigret) for platform-specific options and troubleshooting.
 
 ### Adding dependencies to InfoHunter
 
-Keep Python packages imported by InfoHunter in `requirements.txt`. When adding one, update that file, check that its supported Python versions match the version above, and keep the CI workflow installing the full requirements.
+Keep core packages (imported unconditionally) in `requirements.txt` and in `pyproject.toml` `[project] dependencies`; put heavyweight or single-source packages in an optional extra (`[osint-tools]`, `[pdf]`, …) mirrored in `requirements-<extra>.txt`, import them lazily, and make the source report "not installed" with the install command when absent. Only direct dependencies are pinned — never paste a full `pip freeze` into these files. When adding one, check that its supported Python versions match the version above.
 
-Tools that InfoHunter runs as separate commands can be distributed as Python packages in `requirements.txt` when their dependencies are compatible. Check supported Python versions, use environment markers when a tool only supports some of them, resolve the complete requirements, and test the command integration. Handle missing executables and timeouts, and add or update tests for command arguments and output parsing.
+Tools that InfoHunter runs as separate commands belong in the `[osint-tools]` extra when their dependencies are compatible. Check supported Python versions, use environment markers when a tool only supports some of them, and test the command integration. Handle missing executables and timeouts, and add or update tests for command arguments and output parsing. Tools that trigger account-recovery or registration flows (the reason Holehe was removed) do not belong in InfoHunter.
 
 ## Project structure
 
@@ -252,6 +260,26 @@ InfoHunter sends search terms to the providers and tools selected by each analyz
 ## Contributing
 
 Pull requests and bug reports are welcome. For a new source integration, add its selection entry to the dashboard and analyzer, document its external tool or API key requirements, report progress and isolated failures, and test its structured output without network access.
+
+## Quality checks / Comprobaciones de calidad
+
+Lint (ruff) and a coverage threshold (60%, a ratchet set
+below the measured baseline) are configured in `pyproject.toml`; the
+bundle contract tests (`tests/test_bundle_contract.py`, synthetic and
+offline) check that this tool's `hunter.bundle/v1` output is accepted by
+CaseHunter/HunterSuite. Dev tools: `python -m pip install -r
+requirements-dev.txt`, then `python -m ruff check .` and
+`python -m coverage run -m unittest discover -s tests &&
+python -m coverage report`. Details, limits (E501/`ruff format` not yet
+enforced) and the exact CI workflow still to apply through the GitHub
+web UI: [docs/quality.md](docs/quality.md).
+
+Lint (ruff) y umbral de cobertura (60%, trinquete por
+debajo de la línea base medida) están en `pyproject.toml`; los tests de
+contrato del bundle (`tests/test_bundle_contract.py`, sintéticos y sin
+red) comprueban que la salida `hunter.bundle/v1` de esta herramienta la
+aceptan CaseHunter/HunterSuite. Detalle y workflow exacto pendiente de
+aplicar por la web de GitHub: [docs/quality.md](docs/quality.md).
 
 ## License
 

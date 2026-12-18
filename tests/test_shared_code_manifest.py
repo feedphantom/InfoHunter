@@ -14,7 +14,6 @@ Windows checkout does not produce a false divergence.
 
 import hashlib
 import json
-import re
 import unittest
 from pathlib import Path
 

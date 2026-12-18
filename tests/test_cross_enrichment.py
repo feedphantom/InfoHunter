@@ -1,13 +1,13 @@
 """Cross-enrichment tests use a synthetic local index; no network access."""
-from contextlib import closing
 import hashlib
 import os
-from pathlib import Path
 import sqlite3
 import sys
 import tempfile
-from types import ModuleType
 import unittest
+from contextlib import closing
+from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest

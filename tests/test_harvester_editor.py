@@ -1,17 +1,17 @@
 """Exercise real editor actions using only synthetic credentials in temp files."""
-from contextlib import ExitStack
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
 from unittest.mock import patch
 
+import yaml
 from dotenv import dotenv_values
 from streamlit.testing.v1 import AppTest
-import yaml
 
-from osint.config import save_harvester_config_path, clear_harvester_config_path
-from osint.harvester_config import CONFIG_PATH_ENV,read_config
+from osint.config import clear_harvester_config_path, save_harvester_config_path
+from osint.harvester_config import CONFIG_PATH_ENV, read_config
 
 
 class EditorTests(unittest.TestCase):

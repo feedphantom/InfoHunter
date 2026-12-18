@@ -5,7 +5,7 @@ from html import escape
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import (
     HRFlowable,
@@ -19,7 +19,6 @@ from reportlab.platypus import (
 )
 
 from osint.pdf_common import _report_path
-
 
 BLUE = colors.HexColor("#174A73")
 BLUE_LIGHT = colors.HexColor("#EAF2F8")

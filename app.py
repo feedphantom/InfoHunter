@@ -2,22 +2,21 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import osint.tls  # Load the system CA store before importing request clients.
 import streamlit as st
 from dotenv import find_dotenv, load_dotenv
 
+import osint.tls  # noqa: F401  (side effect: system CA store)
 from dashboard import (
+    SOURCE_OPTIONS,
     render_analysis_tab,
     render_configuration_tab,
-    render_reports_tab,
     render_news_tab,
     render_public_exposure_tab,
+    render_reports_tab,
     render_victim_map_tab,
-    SOURCE_OPTIONS,
 )
 from i18n import translate as tr
 from osint.ip_reputation import public_ip, render_ip_reputation_tab
-
 
 load_dotenv(find_dotenv())
 

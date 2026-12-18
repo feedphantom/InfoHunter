@@ -76,8 +76,8 @@ def render_ip_reputation_tab() -> None:
 
 
 def _render_result_bundle(saved, target, entity_type, key_prefix):
-    from hunter_common import make_bundle
     from hunter_bridge import index_bundle, render_case_handoff
+    from hunter_common import make_bundle
     try:
         findings = [finding for bundle in saved for finding in bundle["findings"]]
         bundle = make_bundle("InfoHunter", findings,

@@ -1,8 +1,13 @@
 """Email PDF report renderer."""
 from osint.pdf_common import (
-    HexColor, Table, TableStyle, canvas, colors, datetime, inch, letter,
-    stringWidth, col_widths, _fit_pdf_line, _report_path,
+    HexColor,
+    _report_path,
+    canvas,
+    datetime,
+    inch,
+    letter,
 )
+
 
 def generate_osint_pdf_email(
     email,
