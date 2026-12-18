@@ -2,23 +2,22 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import osint.tls  # Load the system CA store before importing request clients.
 import streamlit as st
 from dotenv import find_dotenv, load_dotenv
 
+import osint.tls  # noqa: F401  (side effect: system CA store)
 from dashboard import (
+    SOURCE_OPTIONS,
     render_analysis_tab,
     render_configuration_tab,
-    render_history_tab,
-    render_reports_tab,
     render_news_tab,
     render_public_exposure_tab,
+    render_reports_tab,
     render_victim_map_tab,
-    SOURCE_OPTIONS,
 )
+from hunter_common import brand_css, brand_icon_path, render_brand_footer, render_brand_header
 from i18n import translate as tr
 from osint.ip_reputation import public_ip, render_ip_reputation_tab
-
 
 load_dotenv(find_dotenv())
 
@@ -65,38 +64,15 @@ def _suite_url(variable: str, default: str) -> str | None:
     return url
 
 
+_icon = brand_icon_path("InfoHunter")
 st.set_page_config(
-    page_title="InfoHunter OSINT Dashboard",
-    page_icon="🕵️",
+    page_title="InfoHunter · Hunter Suite",
+    page_icon=str(_icon) if _icon else "🕵️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-      .block-container {max-width: 1500px; padding-top: 2rem; padding-bottom: 3rem;}
-      [data-testid="stMetric"] {
-        background: var(--secondary-background-color);
-        border: 1px solid var(--border-color);
-        padding: 1rem 1.1rem;
-        border-radius: .8rem;
-      }
-      [data-testid="stMetricLabel"] {font-size: .9rem;}
-      h1 {letter-spacing: -.03em;}
-      [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {gap: .08rem;}
-      [data-testid="stSidebar"] [data-testid="stRadio"] label {border-radius: .55rem; padding: .18rem .45rem;}
-      [data-testid="stSidebar"] [data-testid="stRadio"] label:hover {background: rgba(99,102,241,.12);}
-      [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
-        background: rgba(239,68,68,.14); border: 1px solid rgba(248,113,113,.58);}
-      @media (max-width: 640px) {
-        .block-container {padding: 1rem .8rem 2rem;}
-        [data-testid="stMetric"] {padding: .7rem;}
-      }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+st.markdown(brand_css("InfoHunter"), unsafe_allow_html=True)
 
 _consume_ip_reputation_link()
 
@@ -106,14 +82,15 @@ st.sidebar.selectbox(
     format_func=lambda value: "Español" if value == "es" else "English",
     key="ui_language",
 )
-st.sidebar.title("🕵️ InfoHunter")
+if _icon:
+    st.sidebar.image(str(_icon), width=56)
+st.sidebar.title("InfoHunter")
 st.sidebar.caption(tr("Análisis OSINT local para dominios, emails y nombres de usuario."))
 st.sidebar.divider()
 st.sidebar.markdown(f"#### {tr('Navegación')}")
 view_labels = {
     "🔎 Análisis": "🔎 Análisis",
     "🛡️ Reputación IP": "🛡️ Reputación IP",
-    "🕘 Historial": "🕘 Historial",
     "🔐 Configuración": "🔐 Configuración",
     "📄 Informes": "📄 Informes",
     "📰 Noticias": "📰 Noticias",
@@ -161,8 +138,7 @@ st.sidebar.caption(tr("Los resultados y los informes se guardan localmente."))
 st.sidebar.divider()
 st.sidebar.warning(tr("Interfaz sin autenticación. Mantén InfoHunter en localhost."))
 
-st.title("🕵️ InfoHunter")
-st.caption(tr("Análisis OSINT local para dominios, emails y nombres de usuario."))
+render_brand_header("InfoHunter", tr("Análisis OSINT local para dominios, emails y nombres de usuario."))
 link_error = st.session_state.pop("ip_reputation_link_error", None)
 if link_error:
     st.error(link_error)
@@ -190,8 +166,6 @@ if active_view == "🔎 Análisis":
     render_analysis_tab()
 elif active_view == "🛡️ Reputación IP":
     render_ip_reputation_tab()
-elif active_view == "🕘 Historial":
-    render_history_tab()
 elif active_view == "🔐 Configuración":
     render_configuration_tab()
 elif active_view == "📄 Informes":
@@ -205,3 +179,4 @@ else:
 
 st.divider()
 st.caption(tr("InfoHunter · Usa estas herramientas solo con autorización y respeta la privacidad."))
+render_brand_footer("InfoHunter")
