@@ -37,10 +37,16 @@ python -m streamlit run app.py --server.address 127.0.0.1
 - Never add a source that triggers password-recovery or account-registration flows, and state in the UI exactly what datum each source receives.
 - Matching handles do not establish identity; keep that wording in new UI copy (ES/EN via `i18n.py`).
 
-`hunter_common.py` (and `hunter_bridge.py` where present) is a vendored
-copy of the suite's shared contract: changes to it must be replicated
-identically in the other repositories and the shared-code manifest updated
-in the same round, or the divergence check will fail.
+The suite's shared contract lives in the `hunter-shared` package
+(v0.1.1, pinned by full commit SHA `62ebe1f09471c4fc8911aa2d5ef6e0464d0f6cd8`
+in `requirements.txt`, `requirements-lock.txt` and `pyproject.toml`).
+`hunter_common.py` and `hunter_bridge.py` are thin local compatibility
+shims re-exporting from `hunter_shared`; new code should import
+`hunter_shared` directly, and shared-code changes land in
+`hunter-shared` first. Bumping the pin is a reviewed PR that updates
+both requirements files, `pyproject.toml`,
+`tests/test_hunter_shared_pin.py` and the changelog in the same round,
+or the pin check will fail.
 
 ## Pull requests
 

@@ -1,8 +1,12 @@
 # UI states, accessibility and appearance
 
 Shared by the seven Hunter tools. The implementation is `ui_states.py`,
-vendored identically into each repository (like `hunter_common.py`) until
-the proposed `hunter-shared` package exists; keep the copies in sync.
+still vendored identically into each repository; keep those copies in
+sync. The shared contract and suite branding, by contrast, come from
+the `hunter-shared` package (v0.1.1, pinned by full commit SHA
+`62ebe1f09471c4fc8911aa2d5ef6e0464d0f6cd8`), with `hunter_common.py` as a thin local
+compatibility shim re-exporting `hunter_shared.common` /
+`hunter_shared.ui`.
 
 ## States (same language everywhere, ES/EN)
 

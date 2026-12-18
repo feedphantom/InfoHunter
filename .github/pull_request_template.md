@@ -16,5 +16,6 @@
 - [ ] README updated if behaviour/limits/setup changed
 - [ ] New UI strings in ES and EN
 - [ ] No real indicators, case data, credentials or samples anywhere
-- [ ] If `hunter_common.py`/`hunter_bridge.py` changed: replicated in the
-      other repos and shared-code manifest updated
+- [ ] If the `hunter-shared` pin changed: both requirements files,
+      `pyproject.toml`, `tests/test_hunter_shared_pin.py` and the
+      changelog updated in the same PR (full commit SHA, no tag)
