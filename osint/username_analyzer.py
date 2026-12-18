@@ -86,11 +86,15 @@ def analyze(username, selected_sources=None, progress_callback=None, structured=
     Structured mode returns SourceResult objects. The default preserves the
     legacy payload shape used by the CLI and report generators.
     """
+    from osint.identity_sources import gitlab_profile, keybase_profile, whatsmyname_profiles
     from osint.public_sources import github_profile
     print(f"\nStarting OSINT username analysis for: {username}")
     results = run_sources(
         {
             "github_profile": lambda: github_profile(username),
+            "gitlab_profile": lambda: gitlab_profile(username),
+            "keybase_profile": lambda: keybase_profile(username),
+            "whatsmyname_profiles": lambda: whatsmyname_profiles(username),
             "sherlock_profiles": lambda: analyze_with_sherlock(username),
             "maigret_profiles": lambda: analyze_with_maigret(username),
         },

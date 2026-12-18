@@ -92,8 +92,10 @@ SOURCE_OPTIONS = {
         "certificates_crtsh", "hunter", "theharvester", "wayback",
         "shodan", "virustotal",
     ],
-    "Email": ["hibp", "breachdirectory", "holehe", "intelx"],
-    "Usuario": ["github_profile", "sherlock_profiles", "maigret_profiles"],
+    "Email": ["gravatar_profile", "openpgp_key", "github_email", "disposable_domain",
+              "email_dns", "hibp", "breachdirectory", "holehe", "intelx"],
+    "Usuario": ["github_profile", "gitlab_profile", "keybase_profile",
+                "whatsmyname_profiles", "sherlock_profiles", "maigret_profiles"],
 }
 METADATA_KEYS = {"email", "username", "domain"}
 
@@ -256,10 +258,12 @@ def render_analysis_tab() -> None:
         selected_sources = st.multiselect(
             tr("Fuentes"),
             options=SOURCE_OPTIONS[kind],
-            default=SOURCE_OPTIONS[kind],
+            default=[source for source in SOURCE_OPTIONS[kind]
+                     if source != "whatsmyname_profiles"],
             key=f"analysis_sources_{kind}",
             help=tr("Solo se consultarán las fuentes seleccionadas."),
         )
+        st.caption(tr('Sin clave: GitHub/GitLab/Keybase reciben el username; Gravatar solo el hash MD5 del correo (nunca en claro); keys.openpgp.org y la búsqueda de GitHub reciben el correo; los dominios desechables se comparan en local contra una lista descargada y MX/SPF/DMARC solo envía el dominio. WhatsMyName (no seleccionado por defecto) envía el username como página de perfil a hasta 150 sitios del dataset público, con concurrencia acotada; no registra cuentas ni dispara recuperaciones. Un username coincidente no prueba identidad.'))
         submitted = st.form_submit_button(tr("🔍 Analizar"), type="primary")
 
     if submitted:
@@ -455,7 +459,7 @@ def render_analysis_tab() -> None:
 def render_configuration_tab() -> None:
     st.subheader(tr("Configuración de fuentes y API keys"))
     from osint.public_sources import PUBLIC_SOURCE_CATALOG
-    st.caption(tr("Fuentes públicas sin clave: se consultan al analizar y envían únicamente el dominio o usuario indicado al proveedor."))
+    st.caption(tr("Fuentes públicas sin clave: se consultan al analizar; cada una recibe solo el dato indicado en Análisis (dominio, username, correo o su hash, según la fuente)."))
     for source in PUBLIC_SOURCE_CATALOG.values():
         st.link_button(source["name"] + " · " + tr("Documentación"), source["documentation"])
     st.write(tr("Añade o actualiza claves aquí. Se guardan en el archivo .env local, ignorado por Git; los campos nunca muestran los valores guardados. Déjalos vacíos para conservarlos."))

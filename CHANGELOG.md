@@ -10,6 +10,15 @@ been published yet.
 
 ### Added
 
+- Keyless email/username sources in **Análisis**: GitLab and Keybase public
+  profiles and an opt-in, bounded WhatsMyName site check (150 sites,
+  cached dataset, username sent as profile-page GET, no registrations or
+  recoveries) for usernames; Gravatar by email hash (never in clear),
+  keys.openpgp.org published-key presence, GitHub public email search,
+  local disposable-domain matching against a cached public list, and
+  MX/SPF/DMARC of the email domain for emails. The tab states what each
+  source sends; matching handles never establish identity.
+
 - Keyless OSINT sources in the IP/indicator section: Shodan InternetDB
   (observed ports, CPEs, tags and associated vulnerabilities for a public
   IP) and BGPView (announced prefix/ASN and RIR context, next to the

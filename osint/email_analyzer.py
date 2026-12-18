@@ -290,12 +290,20 @@ def analyze(email, selected_sources=None, progress_callback=None, structured=Fal
     the legacy payload shape used by the CLI and report generators.
     """
     print(f"\n{BOLD}{MAGENTA}[START] OSINT email analysis for: {email}{RESET}")
+    from osint.identity_sources import (
+        disposable_domain, email_dns, github_email_search, gravatar_profile, openpgp_key,
+    )
     results = run_sources({
+        "gravatar_profile": lambda: gravatar_profile(email),
+        "openpgp_key": lambda: openpgp_key(email),
+        "github_email": lambda: github_email_search(email),
+        "disposable_domain": lambda: disposable_domain(email),
+        "email_dns": lambda: email_dns(email),
         "hibp": lambda: analyze_hibp(email),
         "breachdirectory": lambda: analyze_breachdirectory(email),
         "holehe": lambda: analyze_holehe(email),
         "intelx": lambda: analyze_intelx(email),
-    }, max_workers=4, selected_sources=selected_sources, on_source_done=progress_callback, structured=structured)
+    }, max_workers=6, selected_sources=selected_sources, on_source_done=progress_callback, structured=structured)
     print(f"{BOLD}{MAGENTA}[END] Email analysis finished for: {email}{RESET}\n")
     results["email"] = email
     return results
