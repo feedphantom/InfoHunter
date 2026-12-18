@@ -27,7 +27,6 @@ import uuid
 from datetime import UTC, datetime
 
 from hunter_common import load_bundle, safe_web_url, utc_now
-
 from osint.tlp import normalize_tlp, stix_marking
 
 _SPEC_VERSION = "2.1"

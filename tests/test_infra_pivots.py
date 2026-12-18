@@ -218,7 +218,7 @@ class KeyedSourceTests(unittest.TestCase):
             with patch.dict(os.environ, {}, clear=True):
                 with self.assertRaises(LookupError, msg=provider):
                     lookup(provider, value,
-                           fetch=lambda *a, **k: calls.append(a) or (200, {}))
+                           fetch=lambda *a, calls=calls, **k: calls.append(a) or (200, {}))
             self.assertEqual(calls, [], provider)
 
     def test_virustotal_existing_report_and_redaction(self):

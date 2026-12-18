@@ -6,14 +6,13 @@ data (values omitted). Every result is marked unverified.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, Spacer
 
 from osint.pdf_common import _report_path
-from osint.report_template import (build_report_pdf, bullets, data_table,
-                                  esc, styles, warning_box)
+from osint.report_template import build_report_pdf, bullets, data_table, esc, styles, warning_box
 from osint.tlp import normalize_tlp, tlp_guidance
 
 _MAX_ROWS = 100
@@ -26,7 +25,7 @@ def generate_osint_pdf_email(email, hibp_results, breachdirectory_results,
     """Generate the email report PDF and return its path."""
     lang = "es" if language == "es" else "en"
     level = normalize_tlp(tlp)
-    generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    generated = datetime.now(UTC).isoformat(timespec="seconds")
     consulted = consulted_at or generated
     st = styles()
 
