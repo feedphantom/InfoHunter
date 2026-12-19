@@ -6,7 +6,7 @@ and its history is recorded in `CHANGELOG.md`
 version lives in the `VERSION` file; where a package defines
 `__version__`, keep it in sync with `VERSION`.
 
-The latest published release is v0.2.0 (2026-12-17, tag `v0.2.0` on
+The latest published release is v0.3.0 (2026-12-19, tag `v0.3.0` on
 GitHub); `VERSION` records that released version. The earlier
 baseline changelog section (`- baseline (not yet tagged)`) is
 history, not a published release.
