@@ -38,7 +38,7 @@ python -m streamlit run app.py --server.address 127.0.0.1
 - Matching handles do not establish identity; keep that wording in new UI copy (ES/EN via `i18n.py`).
 
 The suite's shared contract lives in the `hunter-shared` package
-(v0.1.1, pinned by full commit SHA `62ebe1f09471c4fc8911aa2d5ef6e0464d0f6cd8`
+(v0.2.0, pinned by full commit SHA `f3da90318bef125f8499b62f547b0c02551b5ea0`
 in `requirements.txt`, `requirements-lock.txt` and `pyproject.toml`).
 `hunter_common.py` and `hunter_bridge.py` are thin local compatibility
 shims re-exporting from `hunter_shared`; new code should import

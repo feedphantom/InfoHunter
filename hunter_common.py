@@ -3,7 +3,7 @@
 Existing imports keep working during the migration; new code should
 import from ``hunter_shared.common`` / ``hunter_shared.ui`` directly.
 The suite branding helpers also come from ``hunter_shared.ui`` since
-v0.1.1; the wrappers below pass this checkout's root as ``base_dir``
+v0.2.0; the wrappers below pass this checkout's root as ``base_dir``
 so the tool resolves its ``assets/infohunter-icon.svg`` and
 ``VERSION`` file. The shim is removed once every tool imports the
 package directly.
