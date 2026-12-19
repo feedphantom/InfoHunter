@@ -6,10 +6,10 @@ and its history is recorded in `CHANGELOG.md`
 version lives in the `VERSION` file; where a package defines
 `__version__`, keep it in sync with `VERSION`.
 
-No release has been published yet. `VERSION` records the pre-release
-baseline and the `## [X.Y.Z] - baseline (not yet tagged)` changelog
-section is history, not a published release: the first published tag
-will be the version chosen in step 2 below, never the baseline itself.
+The latest published release is v0.2.0 (2026-12-17, tag `v0.2.0` on
+GitHub); `VERSION` records that released version. The earlier
+baseline changelog section (`- baseline (not yet tagged)`) is
+history, not a published release.
 
 ## Cutting a release (maintainer checklist)
 
@@ -18,7 +18,7 @@ user-visible change should already have added its changelog entry in
 the pull request that introduced it.
 
 1. Preflight on `main`: CI green; `CHANGELOG.md` `Unreleased` lists
-   every user-visible change since the baseline/last tag (honest
+   every user-visible change since the last tag (honest
    limits included, synthetic/demo data labelled as such); the
    `hunter-shared` pin is the intended release (v0.1.1, full commit
    SHA `62ebe1f09471c4fc8911aa2d5ef6e0464d0f6cd8` in `requirements.txt`,
@@ -27,7 +27,7 @@ the pull request that introduced it.
 2. Choose the version: patch for fixes only, minor for added
    features (the usual case while `Unreleased` has an `Added`
    section), major for a breaking bundle/index/schema change. While
-   the baseline is `0.x`, a breaking change bumps the minor instead.
+   the version is `0.x`, a breaking change bumps the minor instead.
 3. Open one release pull request that only: bumps `VERSION` (and
    `__version__` if present) to the chosen version, moves the
    `Unreleased` entries under `## [X.Y.Z] - YYYY-MM-DD`, and leaves a

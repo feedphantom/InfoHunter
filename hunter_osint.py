@@ -1,4 +1,5 @@
-"""Small vendored OSINT adapters. Queries only fixed HTTPS APIs after a click.
+"""Small local OSINT adapters (kept in this repository, not in
+``hunter-shared``). Queries only fixed HTTPS APIs after a click.
 
 CIRCL: known-file metadata, not a maliciousness verdict.
 RIPEstat: announced prefix/ASN context, not reputation or host ownership.

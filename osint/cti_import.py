@@ -30,8 +30,9 @@ to a case. MISP input accepts the standard ``{"Event": {...}}`` export
 and ``Threat actor (source label, ...): name`` are recognised), a bare
 event object, MISP objects with nested attributes, and galaxy clusters.
 
-This module is vendored in CaseHunter and InfoHunter, like
-``hunter_common.py``; keep the two copies identical.
+This module is still vendored locally in CaseHunter and
+InfoHunter (it is not part of ``hunter-shared``); keep the two
+copies identical.
 """
 
 from __future__ import annotations
