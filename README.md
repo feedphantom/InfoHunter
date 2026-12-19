@@ -157,7 +157,7 @@ Tools that InfoHunter runs as separate commands belong in the `[osint-tools]` ex
 - `osint/stix_export.py` builds the STIX 2.1 bundle and `osint/misp_export.py` the MISP event, both from a redacted hunter bundle.
 - `hunter_osint.py` holds the explicit indicator providers (keyless pivots, abuse.ch, VirusTotal, urlscan.io, CIRCL Passive DNS) behind one click-to-query UI; nothing queries at import or startup.
 - `osint/domain_snapshots.py` normalizes domain results into bounded local snapshots and diffs successive analyses (subdomains, DNS, certificates) without any network access.
-- `hunter_common.py` and `hunter_bridge.py` are thin local compatibility shims re-exporting from the shared `hunter-shared` package (v0.1.1, pinned by full commit SHA `62ebe1f09471c4fc8911aa2d5ef6e0464d0f6cd8` in `requirements.txt`, `requirements-lock.txt` and `pyproject.toml`); new code imports `hunter_shared` directly.
+- `hunter_common.py` and `hunter_bridge.py` are thin local compatibility shims re-exporting from the shared `hunter-shared` package (v0.2.0, pinned by full commit SHA `f3da90318bef125f8499b62f547b0c02551b5ea0` in `requirements.txt`, `requirements-lock.txt` and `pyproject.toml`); new code imports `hunter_shared` directly.
 - `osint/report_template.py` is the shared PDF template (still copied per suite repo) and `osint/tlp.py` the TLP classification; `osint/pdf_common.py` keeps low-level helpers. The username, email, and domain renderers live in separate modules; `osint/report_generator.py` remains the compatibility import surface.
 - `tests/` contains offline unit tests. External providers and CLIs are mocked so the suite does not make network requests.
 

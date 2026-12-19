@@ -10,6 +10,12 @@ been published yet.
 
 ### Changed
 
+- `ui_states.py` moved into `hunter-shared` v0.2.0
+  (`hunter_shared.ui_states`, pin bumped by full commit SHA); the
+  local file is now a thin compatibility shim re-exporting it,
+  like `hunter_common.py` / `hunter_bridge.py`. No behaviour
+  change.
+
 - Documentation cleanup after the `hunter-shared` migration:
   `RELEASING.md`, `CONTRIBUTING.md`, `README.md`, `docs/` and the pull
   request template no longer describe the retired
