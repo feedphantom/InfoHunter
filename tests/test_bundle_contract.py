@@ -73,7 +73,7 @@ def assert_contract(case, bundle, producer):
 
 
 def assert_bridge_roundtrip(case, bundle, search_term):
-    """Index + queue through the local hunter_bridge copy (HunterSuite)."""
+    """Index + queue through the local hunter_bridge shim (HunterSuite)."""
     import hunter_bridge as bridge
 
     with tempfile.TemporaryDirectory() as tmp:

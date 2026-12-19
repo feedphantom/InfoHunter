@@ -3,8 +3,9 @@
 Cover page, contents with page numbers, consistent tables, header/footer
 with pagination and date, a TLP banner on every page plus a light
 watermark, and PDF metadata carrying the classification. The same module
-ships in each suite repository that exports reports until the planned
-``hunter-shared`` package replaces the copies; keep the copies in sync.
+ships as a local copy in each suite repository that exports
+reports; it is not part of the ``hunter-shared`` package (v0.1.1),
+so keep the local copies in sync.
 
 Everything is generated locally with ReportLab; no network, no external
 fonts or images. Callers pass already-bounded, synthetic-or-analyst data

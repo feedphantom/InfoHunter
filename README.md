@@ -336,8 +336,7 @@ CaseHunter/HunterSuite. Dev tools: `python -m pip install -r
 requirements-dev.txt`, then `python -m ruff check .` and
 `python -m coverage run -m unittest discover -s tests &&
 python -m coverage report`. Details, limits (E501/`ruff format` not yet
-enforced) and the exact CI workflow still to apply through the GitHub
-web UI: [docs/quality.md](docs/quality.md).
+enforced) and the applied CI workflow: [docs/quality.md](docs/quality.md).
 
 Lint (ruff) y umbral de cobertura (60%, trinquete por
 debajo de la línea base medida) están en `pyproject.toml`; los tests de

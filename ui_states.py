@@ -1,7 +1,11 @@
 """Shared UI states, accessibility and appearance helpers for the Hunter suite.
 
-Vendored identically into every Hunter repository (like ``hunter_common.py``)
-so each tool can be installed on its own. Importing this module neither
+Still vendored locally, identically, into every Hunter repository: it
+has not moved into the ``hunter-shared`` package (unlike
+``hunter_common.py`` / ``hunter_bridge.py``, which are now thin shims
+re-exporting ``hunter_shared.*``), so keep the copies in sync. It is
+vendored so each tool can be installed on its
+own. Importing this module neither
 creates data nor starts network requests, and Streamlit is only imported
 inside the rendering helpers, so the message catalogue, palettes and
 contrast maths stay testable without a Streamlit runtime.

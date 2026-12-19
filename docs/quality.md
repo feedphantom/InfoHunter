@@ -24,15 +24,17 @@
   directorio temporal. Sin red. El contrato
   entre repos de verdad (generar en cada herramienta e importar en
   CaseHunter/HunterSuite) vive en `HunterSuite/contract/bundle_contract.py`
-  y necesita el job de workflow de abajo.
+  y necesita el job de workflow de abajo, ya aplicado.
 
-### Workflow pendiente de aplicar por la web de GitHub
+### Workflow de CI (ya aplicado)
 
-El token de la app de GitHub no tiene permiso `workflows`, así que
-`.github/workflows/tests.yml` no se puede subir por el conector. Este es
-el contenido exacto a aplicar en la web (en APTHunter sustituye a
-`ci.yml`, que hay que borrar en el mismo paso web para unificar nombre y
-matriz con el resto de la suite):
+`.github/workflows/tests.yml` ya está aplicado en este repositorio
+desde el 2026-12-18 (en APTHunter sustituyó a `ci.yml`, ya borrado,
+para unificar nombre y matriz con el resto de la suite) y se ejecuta
+en cada push a `main` y en cada pull request: ruff y la suite de
+tests con el umbral de cobertura de arriba. La fuente de verdad es
+ese fichero; este es su contenido de referencia, a mantener en
+sincronía si el workflow cambia:
 
 ```yaml
 name: Tests
@@ -96,12 +98,14 @@ jobs:
   directory. No network. The true cross-repo contract
   (generate in every tool, import into CaseHunter/HunterSuite) lives in
   `HunterSuite/contract/bundle_contract.py` and needs the workflow job
-  above.
+  above, already applied.
 
-### Workflow still to apply through the GitHub web UI
+### CI workflow (already applied)
 
-The GitHub App token lacks the `workflows` permission, so
-`.github/workflows/tests.yml` cannot be pushed through the connector.
-The exact content to apply on the web is in the Spanish section above
-(in APTHunter it replaces `ci.yml`, which must be deleted in the same
-web step to unify the name and matrix with the rest of the suite).
+`.github/workflows/tests.yml` has been applied in this repository
+since 2026-12-18 (in APTHunter it replaced `ci.yml`, now deleted, to
+unify the name and matrix with the rest of the suite) and runs on
+every push to `main` and every pull request: ruff plus the test
+suite with the coverage threshold above. That file is the source of
+truth; its reference content is in the Spanish section above and
+must be kept in sync if the workflow changes.
