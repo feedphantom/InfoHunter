@@ -1,0 +1,139 @@
+name: Release
+
+# Automatic tag + GitHub Release when a release pull request is merged.
+#
+# A release PR is a pull request whose head branch starts with "release/"
+# (e.g. release/v0.3.1) merged into the default branch. The PR itself only
+# bumps VERSION and moves the CHANGELOG.md "Unreleased" entries under a
+# dated "## [X.Y.Z] - YYYY-MM-DD" heading (see RELEASING.md); this workflow
+# then creates tag vX.Y.Z on the merge commit and publishes a GitHub
+# Release whose notes are that changelog section, verbatim.
+#
+# Idempotent: if the Release already exists the run exits green without
+# touching anything; if the tag exists on the merge commit but the Release
+# is missing (a previous run died halfway) only the Release is created.
+# A tag pointing anywhere else is never moved or reused: the run fails
+# and a new patch release must be cut instead. The run also fails if
+# CHANGELOG.md has no section for the version in VERSION.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+# Serialize release runs in this repository so two merged release PRs
+# cannot race to create the same tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'release/') &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      # Check out the merge commit itself, so VERSION and CHANGELOG.md are
+      # read exactly as merged and the tag targets that same commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Create tag and GitHub Release from the CHANGELOG section
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          VERSION="${VERSION#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$'; then
+            echo "::error::VERSION file does not contain a semantic version: '$VERSION'"
+            exit 1
+          fi
+          TAG="v$VERSION"
+          TITLE="${REPO##*/} $TAG"
+          echo "Release candidate: $TITLE at $MERGE_SHA"
+
+          # Idempotency: an existing Release means this version is already
+          # published; leave it exactly as it is. (If this check fails for
+          # an auth/network reason rather than "not found", the create
+          # below fails visibly instead of silently skipping.)
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists; nothing to do."
+            exit 0
+          fi
+
+          NOTES_FILE="$(mktemp)"
+          trap 'rm -f "$NOTES_FILE"' EXIT
+
+          # Extract the "## [$VERSION]" section of CHANGELOG.md verbatim,
+          # heading included, up to (not including) the next "## " heading,
+          # with trailing blank lines trimmed. The "## v$VERSION" and
+          # "## $VERSION" heading spellings are accepted too. Kept between
+          # markers so the exact logic can be tested locally.
+          # extract-notes:begin
+          if ! awk -v ver="$VERSION" '
+            BEGIN {
+              esc = ver
+              gsub(/\./, "\\.", esc)
+              gsub(/\+/, "\\+", esc)
+              pat = "^## \\[?v?" esc "\\]?([[:space:]]|$)"
+            }
+            $0 ~ pat { found = 1; print; next }
+            found && /^## / { exit }
+            found { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md | awk '
+            { lines[NR] = $0 }
+            END {
+              last = NR
+              while (last > 0 && lines[last] ~ /^[[:space:]]*$/) last--
+              for (i = 1; i <= last; i++) print lines[i]
+            }
+          ' > "$NOTES_FILE"; then
+            echo "::error::CHANGELOG.md has no '## [$VERSION]' section; refusing to publish $TAG without release notes."
+            exit 1
+          fi
+          # extract-notes:end
+
+          if ! tail -n +2 "$NOTES_FILE" | grep -q '[^[:space:]]'; then
+            echo "::error::CHANGELOG.md section '## [$VERSION]' has no body; refusing to publish $TAG with empty notes."
+            exit 1
+          fi
+
+          # Where does the tag point, if it already exists? The peeled
+          # "^{}" line wins so annotated tags resolve to their commit.
+          TAG_SHA="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" \
+            | awk -v ref="refs/tags/$TAG" '
+                $2 == ref { plain = $1 }
+                $2 == ref "^{}" { peeled = $1 }
+                END { print (peeled != "" ? peeled : plain) }
+              ')"
+
+          if [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$MERGE_SHA" ]; then
+            echo "::error::Tag $TAG already exists at $TAG_SHA, not at merge commit $MERGE_SHA. Tags are never moved; cut a new patch release instead."
+            exit 1
+          fi
+
+          if [ -n "$TAG_SHA" ]; then
+            echo "Tag $TAG already exists at the merge commit; creating the missing Release from it."
+            gh release create "$TAG" --repo "$REPO" --verify-tag \
+              --title "$TITLE" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" --repo "$REPO" --target "$MERGE_SHA" \
+              --title "$TITLE" --notes-file "$NOTES_FILE"
+          fi
+
+          echo "Published $TITLE (tag $TAG on $MERGE_SHA)."
+          {
+            echo "## $TITLE"
+            echo ""
+            echo "Tag \`$TAG\` on merge commit \`$MERGE_SHA\`, notes taken verbatim from the \`## [$VERSION]\` section of CHANGELOG.md."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,525 @@
+name: hunter-shared pin
+
+# Weekly check for a newer hunter-shared release; opens a reviewed PR
+# bumping the full-SHA pin when one exists. Never merges automatically.
+#
+# The latest release is taken from the vX.Y.Z *tags* of
+# feedphantom/hunter-shared (git ls-remote), not from GitHub Releases:
+# a tag can exist without a published Release (hunter-shared v0.3.0 was
+# exactly that case), and the pin must follow the tag either way.
+#
+# The bump updates the SHA and version comment in pyproject.toml,
+# requirements.txt and requirements-lock.txt, the PINNED_VERSION (and
+# PINNED_SHA where present) in tests/test_hunter_shared_pin.py, every
+# other tracked text file that mentions the old SHA or describes the
+# current pin version next to "hunter-shared" (README/CONTRIBUTING/
+# RELEASING/docs), and adds a CHANGELOG.md "Unreleased / Changed" entry.
+# CHANGELOG history, other tests and workflow files are never rewritten.
+#
+# Known limitation, by design: the PR is created with the run's
+# GITHUB_TOKEN, and GitHub does not trigger other workflows (the Tests
+# matrix) for events created with that token. That is why this job runs
+# install + ruff + the unit tests itself (ubuntu, Python 3.12, one
+# combination of the Tests matrix) and records the outcome in the PR
+# body as evidence. Merge manually after review; closing and reopening
+# the PR by hand (or pushing a commit to its branch) triggers the full
+# Tests matrix if wanted. The Dependabot auto-merge workflow does not
+# apply: it only acts on dependabot[bot] PRs, not github-actions[bot].
+#
+# Idempotent: no newer tag -> green exit, no PR. Pin ahead of the
+# latest tag (e.g. pinned to a release whose tag is not published yet)
+# -> green exit, never a downgrade. An already-open pin PR
+# (chore/hunter-shared-*) -> green exit, no duplicate; merge or close
+# it and the next weekly run picks up whatever is newest then.
+
+on:
+  schedule:
+    # Mondays 06:17 UTC (off the hour to dodge schedule congestion).
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Serialize pin runs in this repository so two runs cannot race to
+# create the same branch/PR.
+concurrency:
+  group: hunter-shared-pin
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # Same action pins as tests.yml; no new third-party actions.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The resolve/apply logic lives in one embedded Python script so
+      # the exact code that runs here can be tested locally against a
+      # real checkout (see the markers around it).
+      - name: Write pin logic script
+        run: |
+          cat > /tmp/hunter_shared_pin.py <<'PYEOF'
+          # pin-logic:begin
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          SHARED_REPO = "https://github.com/feedphantom/hunter-shared.git"
+          PIN_RE = re.compile(
+              r"hunter-shared @ git\+https://github\.com/feedphantom/"
+              r"hunter-shared\.git@([0-9a-f]{40})")
+          COMMENT_RE = re.compile(r"# hunter-shared v(\d+\.\d+\.\d+)")
+          CORE_FILES = ["pyproject.toml", "requirements.txt",
+                        "requirements-lock.txt"]
+          PIN_TEST = "tests/test_hunter_shared_pin.py"
+          # Never rewritten by a pin bump: changelog history, other tests
+          # (fixtures/comments may legitimately cite old versions) and
+          # workflow files (the GITHUB_TOKEN cannot push those anyway).
+          SKIP_PREFIXES = ("tests/", ".github/workflows/")
+
+
+          def read_raw(path):
+              # newline="" keeps CRLF files (e.g. some requirements-lock.txt)
+              # byte-stable outside the lines actually rewritten.
+              with open(path, encoding="utf-8", newline="") as handle:
+                  return handle.read()
+
+
+          def write_raw(path, text):
+              with open(path, "w", encoding="utf-8", newline="") as handle:
+                  handle.write(text)
+
+
+          def parse_version(version):
+              return tuple(int(part) for part in version.split("."))
+
+
+          def current_pin(root):
+              """(version, sha) pinned now; all three core files must agree."""
+              pins = {}
+              for name in CORE_FILES:
+                  text = read_raw(root / name)
+                  sha = PIN_RE.search(text)
+                  version = COMMENT_RE.search(text)
+                  if not sha or not version:
+                      raise SystemExit(
+                          f"::error::{name} has no hunter-shared pin with a "
+                          "'# hunter-shared vX.Y.Z' comment and a full SHA")
+                  pins[name] = (version.group(1), sha.group(1))
+              if len(set(pins.values())) != 1:
+                  raise SystemExit(
+                      f"::error::hunter-shared pin differs between files: {pins}")
+              return pins[CORE_FILES[0]]
+
+
+          def latest_tag(ls_remote_output):
+              """(version, sha) of the newest vX.Y.Z tag; peeled ^{} wins."""
+              tags = {}
+              for line in ls_remote_output.splitlines():
+                  sha, _, ref = line.partition("\t")
+                  match = re.fullmatch(
+                      r"refs/tags/v(\d+\.\d+\.\d+)(\^\{\})?", ref.strip())
+                  if not match:
+                      continue
+                  version, peeled = match.group(1), bool(match.group(2))
+                  if peeled or version not in tags:
+                      tags[version] = sha.strip()
+              if not tags:
+                  raise SystemExit(
+                      "::error::no vX.Y.Z tags found in feedphantom/hunter-shared")
+              version = max(tags, key=parse_version)
+              return version, tags[version]
+
+
+          def decide(old_version, old_sha, new_version, new_sha):
+              """(bump?, reason). Never downgrades a pin ahead of the tags."""
+              if parse_version(new_version) < parse_version(old_version):
+                  return False, "pin-ahead-of-latest-tag"
+              if new_version == old_version and new_sha == old_sha:
+                  return False, "up-to-date"
+              return True, "bump"
+
+
+          def write_outputs(values):
+              print("\n".join(f"{k}={v}" for k, v in values.items()))
+              output_file = os.environ.get("GITHUB_OUTPUT")
+              if output_file:
+                  with open(output_file, "a", encoding="utf-8") as handle:
+                      for key, value in values.items():
+                          handle.write(f"{key}={value}\n")
+
+
+          def resolve(root):
+              old_version, old_sha = current_pin(root)
+              result = subprocess.run(
+                  ["git", "ls-remote", "--tags", SHARED_REPO],
+                  capture_output=True, text=True)
+              if result.returncode != 0:
+                  raise SystemExit(
+                      f"::error::git ls-remote {SHARED_REPO} failed: "
+                      f"{result.stderr.strip()}")
+              new_version, new_sha = latest_tag(result.stdout)
+              bump, reason = decide(old_version, old_sha, new_version, new_sha)
+              print(f"Current pin: hunter-shared v{old_version} @ {old_sha}")
+              print(f"Latest tag:  hunter-shared v{new_version} @ {new_sha}")
+              print(f"Decision: {'bump' if bump else 'no bump'} ({reason})")
+              if reason == "pin-ahead-of-latest-tag":
+                  print("::notice::Pin is ahead of the latest hunter-shared "
+                        "tag; not downgrading. Publish the tag/release for "
+                        "the pinned version, or wait for a newer one.")
+              write_outputs({
+                  "bump": str(bump).lower(),
+                  "reason": reason,
+                  "old_version": old_version,
+                  "old_sha": old_sha,
+                  "new_version": new_version,
+                  "new_sha": new_sha,
+              })
+
+
+          def tracked_text_files(root):
+              result = subprocess.run(
+                  ["git", "ls-files", "-z"], cwd=root,
+                  capture_output=True, text=True, check=True)
+              for name in result.stdout.split("\0"):
+                  if not name or name in CORE_FILES or name == PIN_TEST:
+                      continue
+                  if name == "CHANGELOG.md" or name.startswith(SKIP_PREFIXES):
+                      continue
+                  path = root / name
+                  try:
+                      raw = path.read_bytes()
+                  except OSError:
+                      continue
+                  if b"\0" in raw:
+                      continue
+                  try:
+                      yield name, raw.decode("utf-8")
+                  except UnicodeDecodeError:
+                      continue
+
+
+          def update_changelog(root, new_version, new_sha):
+              path = root / "CHANGELOG.md"
+              original = read_raw(path)
+              cr = "\r" if "\r\n" in original else ""
+              lines = original.split("\n")
+              entry = (f"- `hunter-shared` pin bumped to v{new_version} "
+                       f"(full commit SHA `{new_sha}`).")
+              if entry in lines:
+                  return False
+              start = next(
+                  (i for i, line in enumerate(lines)
+                   if line.strip() == "## [Unreleased]"), None)
+              if start is None:
+                  raise SystemExit(
+                      "::error::CHANGELOG.md has no ## [Unreleased] section")
+              end = next(
+                  (i for i in range(start + 1, len(lines))
+                   if lines[i].startswith("## ")), len(lines))
+              changed = next(
+                  (i for i in range(start + 1, end)
+                   if lines[i].strip() == "### Changed"), None)
+              if changed is not None:
+                  at = changed + 1
+                  if at < len(lines) and lines[at].strip() == "":
+                      at += 1
+                  lines.insert(at, entry + cr)
+              else:
+                  at = end
+                  while at > start + 1 and lines[at - 1].strip() == "":
+                      at -= 1
+                  lines[at:at] = [cr, "### Changed" + cr, cr, entry + cr]
+              write_raw(path, "\n".join(lines))
+              return True
+
+
+          def apply(root, old_version, old_sha, new_version, new_sha):
+              changed = []
+              version_re = re.compile(
+                  r"(?<![0-9A-Za-z.])v" + re.escape(old_version) + r"(?![0-9.])")
+
+              def rewrite(name, transform):
+                  path = root / name
+                  text = read_raw(path)
+                  new_text = transform(text)
+                  if new_text != text:
+                      write_raw(path, new_text)
+                      changed.append(name)
+                  return new_text
+
+              # Core pin files: version comment + SHA.
+              for name in CORE_FILES:
+                  rewrite(name, lambda text: text.replace(
+                      f"# hunter-shared v{old_version}",
+                      f"# hunter-shared v{new_version}").replace(
+                          old_sha, new_sha))
+                  text = read_raw(root / name)
+                  if new_sha not in text or \
+                          f"# hunter-shared v{new_version}" not in text:
+                      raise SystemExit(
+                          f"::error::{name} does not carry the new pin after "
+                          "rewriting; refusing to continue")
+
+              # Pin test: PINNED_VERSION everywhere, PINNED_SHA where present.
+              if (root / PIN_TEST).exists():
+                  rewrite(PIN_TEST, lambda text: text.replace(
+                      f'PINNED_VERSION = "{old_version}"',
+                      f'PINNED_VERSION = "{new_version}"').replace(
+                          old_sha, new_sha))
+
+              # Every other tracked text file describing the current pin:
+              # the old SHA anywhere, and v<old> on lines next to the SHA
+              # or next to a "hunter-shared" mention (README/CONTRIBUTING/
+              # RELEASING/docs/docstrings). Historical mentions of older
+              # versions are untouched because only v<old> is replaced.
+              for name, text in tracked_text_files(root):
+                  lines = text.split("\n")
+                  eligible = set()
+                  for i, line in enumerate(lines):
+                      if old_sha in line:
+                          eligible.update(range(i - 2, i + 3))
+                      if "hunter-shared" in line:
+                          eligible.update(range(i - 1, i + 2))
+                  new_lines = [
+                      version_re.sub(f"v{new_version}", line)
+                      if i in eligible else line
+                      for i, line in enumerate(lines)
+                  ]
+                  new_text = "\n".join(new_lines).replace(old_sha, new_sha)
+                  if new_text != text:
+                      write_raw(root / name, new_text)
+                      changed.append(name)
+
+              if update_changelog(root, new_version, new_sha):
+                  changed.append("CHANGELOG.md")
+
+              # Nothing managed may still carry the old SHA.
+              if old_sha != new_sha:
+                  managed = CORE_FILES + [PIN_TEST] + [
+                      name for name, _ in tracked_text_files(root)]
+                  leftovers = [
+                      name for name in managed
+                      if (root / name).exists() and old_sha in
+                      read_raw(root / name)]
+                  if leftovers:
+                      raise SystemExit(
+                          "::error::old hunter-shared SHA still present in: "
+                          + ", ".join(leftovers))
+
+              print(f"Bumped hunter-shared pin v{old_version} -> v{new_version} "
+                    f"({old_sha} -> {new_sha})")
+              print("Changed files:")
+              for name in changed:
+                  print(f"  {name}")
+
+
+          def main(argv):
+              root = Path.cwd()
+              if argv[1:] == ["resolve"]:
+                  resolve(root)
+              elif argv[1:] == ["apply"]:
+                  apply(root,
+                        os.environ["OLD_VERSION"], os.environ["OLD_SHA"],
+                        os.environ["NEW_VERSION"], os.environ["NEW_SHA"])
+              else:
+                  raise SystemExit("usage: hunter_shared_pin.py resolve|apply")
+
+
+          if __name__ == "__main__":
+              main(sys.argv)
+          # pin-logic:end
+          PYEOF
+
+      - name: Resolve latest hunter-shared tag vs current pin
+        id: resolve
+        run: python3 /tmp/hunter_shared_pin.py resolve
+
+      - name: Check for an existing open pin PR
+        id: guard
+        if: steps.resolve.outputs.bump == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          existing="$(gh pr list --repo "$REPO" --state open --limit 100 \
+            --json headRefName,url \
+            --jq '[.[] | select(.headRefName | startswith("chore/hunter-shared-"))]
+                  | .[0] // empty | "\(.headRefName) \(.url)"')"
+          if [ -n "$existing" ]; then
+            echo "Open pin PR already exists ($existing); not duplicating."
+            echo "Merge or close it; the next run picks up the newest tag."
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Apply pin bump
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true'
+        env:
+          OLD_VERSION: ${{ steps.resolve.outputs.old_version }}
+          OLD_SHA: ${{ steps.resolve.outputs.old_sha }}
+          NEW_VERSION: ${{ steps.resolve.outputs.new_version }}
+          NEW_SHA: ${{ steps.resolve.outputs.new_sha }}
+        run: python3 /tmp/hunter_shared_pin.py apply
+
+      # Evidence steps: install + lint + tests exactly as tests.yml runs
+      # them, on one matrix combination (ubuntu, Python 3.12). They are
+      # continue-on-error so the PR is still opened with the outcome in
+      # its body when the new shared release breaks something; the job
+      # then fails at the end so the breakage is visible in Actions too.
+      - name: Install project dependencies (evidence)
+        id: install
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true'
+        continue-on-error: true
+        run: |
+          python -m pip install -r requirements.txt
+          # InfoHunter's optional extras, as in its tests.yml; the files
+          # do not exist in the other suite repositories.
+          for extra in requirements-osint-tools.txt requirements-pdf.txt; do
+            if [ -f "$extra" ]; then
+              python -m pip install -r "$extra"
+            fi
+          done
+          python -m pip install -r requirements-dev.txt
+
+      - name: Lint with ruff (evidence)
+        id: lint
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true'
+        continue-on-error: true
+        run: python -m ruff check .
+
+      - name: Run unit tests with coverage threshold (evidence)
+        id: tests
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true'
+        continue-on-error: true
+        run: |
+          python -m coverage run -m unittest discover -s tests -v
+          python -m coverage report
+
+      - name: Commit and push pin branch
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true'
+        env:
+          OLD_VERSION: ${{ steps.resolve.outputs.old_version }}
+          OLD_SHA: ${{ steps.resolve.outputs.old_sha }}
+          NEW_VERSION: ${{ steps.resolve.outputs.new_version }}
+          NEW_SHA: ${{ steps.resolve.outputs.new_sha }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/hunter-shared-v$NEW_VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::error::pin bump produced no changes; refusing to open an empty PR"
+            exit 1
+          fi
+          git commit \
+            -m "chore(deps): bump hunter-shared pin to v$NEW_VERSION" \
+            -m "hunter-shared v$OLD_VERSION ($OLD_SHA) -> v$NEW_VERSION ($NEW_SHA), the latest vX.Y.Z tag of feedphantom/hunter-shared. Opened by the weekly hunter-shared pin workflow; merge manually after review."
+          # The branch is owned by this workflow: if a previous run left
+          # it behind (PR closed unmerged), refresh it in place.
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$BRANCH:refs/remotes/origin/$BRANCH"
+            git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          else
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+
+      - name: Open pin bump PR (no auto-merge)
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+          OLD_VERSION: ${{ steps.resolve.outputs.old_version }}
+          OLD_SHA: ${{ steps.resolve.outputs.old_sha }}
+          NEW_VERSION: ${{ steps.resolve.outputs.new_version }}
+          NEW_SHA: ${{ steps.resolve.outputs.new_sha }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mark() {
+            if [ "$1" = "success" ]; then echo "✅ passed"; else echo "❌ $1"; fi
+          }
+          {
+            echo "Weekly \`hunter-shared\` pin check found a newer release tag."
+            echo ""
+            echo "| | Version | Commit |"
+            echo "|---|---|---|"
+            echo "| Before | v$OLD_VERSION | \`$OLD_SHA\` |"
+            echo "| After | v$NEW_VERSION | \`$NEW_SHA\` |"
+            echo ""
+            echo "Tag: https://github.com/feedphantom/hunter-shared/tree/v$NEW_VERSION"
+            echo ""
+            echo "Updated: SHA + version comment in \`pyproject.toml\`,"
+            echo "\`requirements.txt\` and \`requirements-lock.txt\`,"
+            echo "\`tests/test_hunter_shared_pin.py\`, every other file that"
+            echo "mentioned the old SHA or the current pin version, and a"
+            echo "\`CHANGELOG.md\` Unreleased entry. Please eyeball the doc"
+            echo "diffs: version mentions next to \"hunter-shared\" are assumed"
+            echo "to describe the current pin."
+            echo ""
+            echo "### Evidence from the workflow run"
+            echo ""
+            echo "This PR was created with the run's \`GITHUB_TOKEN\`, so GitHub"
+            echo "does **not** trigger the Tests workflow on it. The pin job"
+            echo "therefore ran the checks itself (ubuntu, Python 3.12; one"
+            echo "combination of the Tests matrix):"
+            echo ""
+            echo "- Install dependencies: $(mark "$INSTALL_OUTCOME")"
+            echo "- Ruff lint: $(mark "$LINT_OUTCOME")"
+            echo "- Unit tests + coverage threshold: $(mark "$TESTS_OUTCOME")"
+            echo ""
+            echo "Run log: $RUN_URL"
+            echo ""
+            echo "Merge manually after review (no auto-merge). To get the"
+            echo "full Tests matrix on this PR first, close and reopen it, or"
+            echo "push a commit to its branch."
+            echo ""
+            echo "Changed files:"
+            echo ""
+            git diff --name-only HEAD^ HEAD | sed 's/^/- `/; s/$/`/'
+          } > /tmp/pr-body.md
+          gh pr create --repo "$REPO" --base "$BASE" \
+            --head "chore/hunter-shared-v$NEW_VERSION" \
+            --title "chore(deps): bump hunter-shared pin to v$NEW_VERSION" \
+            --body-file /tmp/pr-body.md
+
+      # A broken new shared release must be visible in Actions, not only
+      # inside the PR body. Runs after the PR exists so the diff is
+      # there to inspect and fix.
+      - name: Fail the run if the evidence checks failed
+        if: >-
+          steps.resolve.outputs.bump == 'true' &&
+          steps.guard.outputs.proceed == 'true' &&
+          (steps.install.outcome != 'success' ||
+           steps.lint.outcome != 'success' ||
+           steps.tests.outcome != 'success')
+        run: |
+          echo "::error::Evidence checks failed for the new hunter-shared pin (install=${{ steps.install.outcome }}, lint=${{ steps.lint.outcome }}, tests=${{ steps.tests.outcome }}). The PR was still opened with the details; do not merge until green."
+          exit 1
