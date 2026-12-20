@@ -7,6 +7,16 @@ See `RELEASING.md` for how a release is cut; tags and GitHub Releases are publis
 
 ## [Unreleased]
 
+### Changed
+
+- Release automation documented: a monthly workflow prepares the
+  release PR from the `Unreleased` changelog entries (merge to
+  publish; nothing is auto-merged), and a changelog check requires
+  every PR to add its `Unreleased` entry (`no-changelog` label for
+  docs/CI-only changes). `RELEASING.md` and the PR template updated
+  to match; `release.yml` already creates the tag and GitHub
+  Release on merge.
+
 ### Added
 
 - Global-search coverage for the local query history (tanda 3):
