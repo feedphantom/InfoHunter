@@ -7,6 +7,23 @@ See `RELEASING.md` for how a release is cut; tags and GitHub Releases are publis
 
 ## [Unreleased]
 
+### Added
+
+- Global-search coverage for the local query history (tanda 3):
+  `osint/history_index.py` projects every saved domain/email/
+  username/IP query into the shared Hunter index under the stable
+  `info-history:` namespace (bounded facts per source, secret-shaped
+  paths filtered again, no network), instead of the suite refresh
+  only seeing PDF report names. The History view gains an explicit
+  "index history" action, and deleting a query/indicator/all history
+  also retires its index rows. Pruning only happens against a
+  complete enumeration: a missing history directory, a corrupt file
+  or the 5,000-finding cap indexes what exists but skips pruning,
+  and rows from other routes (`report:`, `osint:`, case deliveries)
+  are never pruned. Limit: only what the history recorded is
+  searchable — analyses run with `INFOHUNTER_QUERY_HISTORY=0`, or
+  before the history existed, are not recovered.
+
 ### Changed
 
 - `hunter-shared` pin bumped to v0.3.0 (full commit SHA): FTS5 search
