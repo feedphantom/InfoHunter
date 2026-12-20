@@ -73,6 +73,6 @@ maigret==0.6.7
 holehe==1.61
 truststore==0.10.5
 theHarvester @ git+https://github.com/laramies/theHarvester.git@dcd906d3270ef9125753053c91177785b6c065a2 ; python_version >= "3.14"
-# hunter-shared v0.2.0 (shared bundle contract/interchange/UI/reports;
+# hunter-shared v0.3.0 (shared bundle contract/interchange/UI/reports;
 # pinned by full commit SHA, bumped in a reviewed PR per release)
-hunter-shared @ git+https://github.com/feedphantom/hunter-shared.git@f3da90318bef125f8499b62f547b0c02551b5ea0
+hunter-shared @ git+https://github.com/feedphantom/hunter-shared.git@4eccd9aa41dd5556f52fe4ef87e2fb65ab563c6e

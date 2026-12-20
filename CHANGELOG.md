@@ -7,6 +7,14 @@ See `RELEASING.md` for how a release is cut; tags and GitHub Releases are publis
 
 ## [Unreleased]
 
+### Changed
+
+- `hunter-shared` pin bumped to v0.3.0 (full commit SHA): FTS5 search
+  engine in the shared index (multi-term/phrase/prefix queries, accent
+  folding, BM25 ranking, snippets, severity/kind/entity-type/case/date
+  filters, facets and index pruning helpers). No behaviour change in
+  this tool beyond the shared search index.
+
 ## [0.3.0] - 2026-12-19
 
 ### Changed

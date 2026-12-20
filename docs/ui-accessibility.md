@@ -4,8 +4,8 @@ Shared by the seven Hunter tools. The implementation is `hunter_shared.ui_states
 the `hunter-shared` package; `ui_states.py` here is a thin compatibility
 shim re-exporting it. The shared contract and suite branding
 likewise come from
-the `hunter-shared` package (v0.2.0, pinned by full commit SHA
-`f3da90318bef125f8499b62f547b0c02551b5ea0`), with `hunter_common.py` as a thin local
+the `hunter-shared` package (v0.3.0, pinned by full commit SHA
+`4eccd9aa41dd5556f52fe4ef87e2fb65ab563c6e`), with `hunter_common.py` as a thin local
 compatibility shim re-exporting `hunter_shared.common` /
 `hunter_shared.ui`.
 

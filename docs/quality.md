@@ -20,7 +20,7 @@
   CaseHunter exige al importar (tipos de entidad, severidades, campos
   obligatorios) y lo indexa/encola con el shim local de
   `hunter_bridge.py` (que re-exporta `hunter_shared.bridge`, del
-  paquete `hunter-shared` v0.2.0 pinneado por SHA completo) en un
+  paquete `hunter-shared` v0.3.0 pinneado por SHA completo) en un
   directorio temporal. Sin red. El contrato
   entre repos de verdad (generar en cada herramienta e importar en
   CaseHunter/HunterSuite) vive en `HunterSuite/contract/bundle_contract.py`
@@ -94,7 +94,7 @@ jobs:
   enforces on import (entity types, severities, required fields) and
   indexes/queues it through the local `hunter_bridge.py` shim
   (re-exporting `hunter_shared.bridge` from the `hunter-shared`
-  v0.2.0 package, pinned by full commit SHA) in a temporary
+  v0.3.0 package, pinned by full commit SHA) in a temporary
   directory. No network. The true cross-repo contract
   (generate in every tool, import into CaseHunter/HunterSuite) lives in
   `HunterSuite/contract/bundle_contract.py` and needs the workflow job
