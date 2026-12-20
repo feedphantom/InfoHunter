@@ -500,6 +500,20 @@ def _render_query_history_summary(history_info) -> None:
         date=diff.get("previous_at") or "", added=added, removed=removed))
 
 
+def _sync_history_index_quietly() -> None:
+    """Best-effort ghost cleanup after a history deletion.
+
+    Deleting from the local history must also retire the entry from
+    the shared search index; a failure here never blocks the delete
+    (the suite refresh/prune applies the same keep-set later).
+    """
+    try:
+        from osint.history_index import sync_history_index
+        sync_history_index()
+    except Exception:  # noqa: BLE001 - deletion already succeeded
+        pass
+
+
 def render_history_tab() -> None:
     """Recent local queries: compare two entries, delete entries/history."""
     st.subheader(tr("Historial local de consultas"))
@@ -586,17 +600,38 @@ def render_history_tab() -> None:
                         st.markdown(tr("Ya no aparecen ({count}):").format(count=len(changes["removed"])))
                         st.markdown("\n".join(_snapshot_lines(changes["removed"])))
             st.caption(tr("Un cambio refleja lo que devolvieron las fuentes seleccionadas; verifica el contexto antes de atribuirlo a un cambio real."))
+    st.markdown(f"#### {tr('Indexar historial en el buscador global')}")
+    st.caption(tr(
+        "Indexa las consultas guardadas (hechos acotados, sin claves) "
+        "en el índice compartido de la suite y retira del índice las "
+        "consultas ya borradas. Todo local, sin red."))
+    if st.button(tr("Indexar historial en el buscador global"),
+                 key="history_index_sync"):
+        try:
+            from osint.history_index import sync_history_index
+            report = sync_history_index()
+            st.success(tr(
+                "Historial indexado: {indexed} consulta(s), {removed} "
+                "fantasma(s) retirado(s) del índice.").format(
+                    indexed=report["indexed"], removed=report["removed"]))
+        except Exception as error:  # noqa: BLE001 - keep history usable
+            st.warning(tr(
+                "No se pudo indexar el historial ({error}); el historial "
+                "local no se ha tocado.").format(
+                    error=type(error).__name__))
     st.markdown(f"#### {tr('Borrar historial')}")
     selected = st.selectbox(tr("Consulta"), list(by_id),
                             format_func=entry_label, key="history_delete")
     col_a, col_b, col_c = st.columns(3)
     if col_a.button(tr("Borrar esta consulta"), key="history_delete_one"):
         if delete_entry(selected):
+            _sync_history_index_quietly()
             st.success(tr("Consulta borrada del historial local."))
             st.rerun()
     entry = by_id[selected]
     if col_b.button(tr("Borrar este indicador"), key="history_delete_indicator"):
         if delete_indicator(entry.get("kind"), entry.get("target")):
+            _sync_history_index_quietly()
             st.success(tr("Historial del indicador borrado."))
             st.rerun()
     confirm = st.checkbox(tr("Confirmo borrar todo el historial local"),
@@ -604,6 +639,7 @@ def render_history_tab() -> None:
     if col_c.button(tr("Borrar todo"), key="history_clear",
                     disabled=not confirm):
         removed = clear_history()
+        _sync_history_index_quietly()
         st.success(tr("Historial local borrado ({count} archivo(s)).").format(count=removed))
         st.rerun()
 

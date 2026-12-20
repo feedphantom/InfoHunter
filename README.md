@@ -316,6 +316,9 @@ Every dashboard analysis (domain, email, username) and IP-reputation lookup is a
 
 History lives in `data/query-history/` (Git-ignored; `INFOHUNTER_QUERY_HISTORY_DIR` overrides, `INFOHUNTER_QUERY_HISTORY=0` disables recording). Storage is bounded (50 entries per indicator, 200 indicators, oldest pruned) and files are named by the SHA-256 of kind+target so a directory listing does not reveal targets — but the target is stored inside the file so the History view can show it, which is exactly why it is deletable. A change reflects what the selected sources reported at two moments, not proof the indicator changed; a matching username or email record never proves identity.
 
+The saved queries are also searchable from HunterSuite's global search: each history entry is projected into the shared index under the `info-history:` namespace (bounded facts, no keys, all local) by the suite refresh or by the **Index history in the global search** action in the History view, and deleting history entries retires their index rows. Pruning is skipped — never guessed — when the history directory is absent, a file is corrupt, or the enumeration hits its cap.
+
+
 ## Data and privacy
 
 InfoHunter sends search terms to the providers and tools selected by each analyzer. The News tab sends its query to GDELT, which returns recent coverage references; read the linked publisher's report and do not treat a search result as confirmation. The Ransomwhere.org lookup downloads a cached list of recent public claims and matches the query locally; the query itself is not sent to that service. Review provider policies before use. Results can contain sensitive personal information; protect generated reports and delete them when they are no longer needed. Breach checks report exposure indicators without storing or displaying recovered password values.
