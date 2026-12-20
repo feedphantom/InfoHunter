@@ -11,6 +11,19 @@ GitHub); `VERSION` records that released version. The earlier
 baseline changelog section (`- baseline (not yet tagged)`) is
 history, not a published release.
 
+## Monthly release PR (automatic)
+
+On the 1st of each month the `monthly-release.yml` workflow checks
+`Unreleased`: if it has entries, it opens the release PR from step 3
+below (minor bump when there is an `Added`/`Removed` section, patch
+otherwise) ready for review; if it is empty, it does nothing. Every
+PR must add its own `Unreleased` entry (enforced by the changelog
+check; `no-changelog` label for docs/CI-only changes), so the
+release mounts itself. Nothing is merged or published without a
+human merging the release PR. Note the PR is created with
+`GITHUB_TOKEN`, so Tests do not run on it automatically: close and
+reopen it (or push a commit) to trigger CI before merging.
+
 ## Cutting a release (maintainer checklist)
 
 A release is a mechanical step once `Unreleased` is up to date; every
@@ -34,10 +47,11 @@ the pull request that introduced it.
    fresh empty `## [Unreleased]` section above it. CI must be green
    (the `hunter-shared` pin test also checks the installed package
    version, the full-SHA pin and `VERSION` against the changelog).
-4. Merge it, then in the GitHub web UI create tag `vX.Y.Z` on the
-   merge commit and a GitHub Release from that tag, using the
-   `## [X.Y.Z]` changelog section verbatim as the notes. Never move
-   or reuse a published tag; a mistake means a new patch release.
+4. Merge it. The `release.yml` workflow then creates tag `vX.Y.Z` on
+   the merge commit and publishes the GitHub Release with the
+   `## [X.Y.Z]` changelog section verbatim as notes; do not create
+   the tag or release by hand. Never move or reuse a published tag;
+   a mistake means a new patch release.
 5. After publishing, update HunterSuite's pinned known-good suite
    combination to this version and re-run its end-to-end demo before
    announcing the combination as tested.

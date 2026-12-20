@@ -8,6 +8,13 @@
      the machine, or assessment wording? Imported/source data must stay
      unverified; no automatic attribution. -->
 
+## Changelog
+
+<!-- Add your line to CHANGELOG.md under *Unreleased* (Added/Changed/
+     Fixed) in this same PR: the monthly release PR mounts itself from
+     those entries. Docs/CI-only change? Apply the `no-changelog`
+     label instead. The changelog check enforces this. -->
+
 ## Tests
 
 - [ ] New/changed behaviour covered by synthetic, offline tests
