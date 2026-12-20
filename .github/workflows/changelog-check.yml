@@ -1,0 +1,41 @@
+name: Changelog check
+
+# Every pull request must add its line to CHANGELOG.md under
+# "## [Unreleased]", so the monthly release PR can mount itself.
+# Exemptions: the "no-changelog" label (docs/CI-only changes),
+# release/* branches (they move the section, not add to it) and
+# Dependabot PRs (their bumps are summarised at release time).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changelog:
+    if: >-
+      !startsWith(github.event.pull_request.head.ref, 'release/') &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(github.event.pull_request.labels.*.name, 'no-changelog')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: CHANGELOG.md touched under Unreleased
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if ! git diff --name-only "$BASE_SHA"...HEAD | grep -qx 'CHANGELOG.md'; then
+            echo "::error::This PR does not touch CHANGELOG.md. Add an entry under '## [Unreleased]' (Added/Changed/Fixed), or apply the 'no-changelog' label for docs/CI-only changes."
+            exit 1
+          fi
+          if ! git diff "$BASE_SHA"...HEAD -- CHANGELOG.md | grep -q '^+.*^- '; then
+            echo "::error::CHANGELOG.md changed but no new '- ' entry was added. Add your line under '## [Unreleased]'."
+            exit 1
+          fi
+          echo "Changelog entry present."

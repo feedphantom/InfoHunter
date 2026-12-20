@@ -1,0 +1,157 @@
+name: Monthly release PR
+
+# On the 1st of each month (and on manual dispatch), if CHANGELOG.md has
+# entries under "## [Unreleased]", prepare the release pull request:
+# branch release/vX.Y.Z bumping VERSION (and any __version__), moving the
+# Unreleased entries under a dated "## [X.Y.Z]" heading and leaving a
+# fresh empty Unreleased section. Merging that PR triggers release.yml,
+# which creates the tag and GitHub Release. Nothing is merged or
+# published here: a human reviews and merges.
+#
+# Version bump: minor when Unreleased has an "Added" (or "Removed")
+# section, patch otherwise. While the version is 0.x a breaking change
+# also bumps the minor, per RELEASING.md.
+#
+# Idempotent: empty Unreleased -> green no-op; an already-open release/*
+# PR -> green no-op. The PR is created with GITHUB_TOKEN, so the Tests
+# workflow does not run on it automatically; close/reopen it (or push a
+# commit) to trigger the full matrix before merging.
+
+on:
+  schedule:
+    - cron: "23 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: monthly-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write release preparation script
+        run: |
+          cat > /tmp/prepare_release.py <<'PYEOF'
+          # prepare-release:begin
+          import datetime
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          def parse_version(v):
+              return tuple(int(p) for p in v.split("."))
+
+          def bump(version, unreleased):
+              major, minor, patch = parse_version(version)
+              if re.search(r"^### (Added|Removed)\s*$", unreleased, re.M):
+                  return f"{major}.{minor + 1}.0"
+              return f"{major}.{minor}.{patch + 1}"
+
+          def split_unreleased(changelog):
+              m = re.search(r"^## \[Unreleased\]\s*$", changelog, re.M)
+              if not m:
+                  raise SystemExit("::error::CHANGELOG.md has no ## [Unreleased] section")
+              rest = changelog[m.end():]
+              nxt = re.search(r"^## ", rest, re.M)
+              body = rest[:nxt.start()] if nxt else rest
+              tail = rest[nxt.start():] if nxt else ""
+              return changelog[:m.start()], body, tail
+
+          def has_entries(body):
+              return any(line.startswith("- ") for line in body.splitlines())
+
+          def main():
+              root = Path.cwd()
+              version = (root / "VERSION").read_text().strip().lstrip("v")
+              changelog = (root / "CHANGELOG.md").read_text()
+              head, body, tail = split_unreleased(changelog)
+              if not has_entries(body):
+                  print("Unreleased is empty; nothing to release.")
+                  pyproject = root / "pyproject.toml"
+              if pyproject.exists():
+                  text = pyproject.read_text()
+                  fixed = re.sub(r'(?m)^(version\\s*=\\s*")[0-9]+\\.[0-9]+\\.[0-9]+(")',
+                                 rf"\\g<1>{new}\\g<2>", text, count=1)
+                  if fixed != text:
+                      pyproject.write_text(fixed)
+                      print("Synced pyproject.toml version")
+              out = os.environ.get("GITHUB_OUTPUT")
+                  if out:
+                      open(out, "a").write("release=false\n")
+                  return
+              new = bump(version, body)
+              today = datetime.date.today().isoformat()
+              section = body.strip("\n")
+              new_changelog = (
+                  head + "## [Unreleased]\n\n"
+                  + f"## [{new}] - {today}\n\n" + section + "\n\n" + tail
+              )
+              if "--dry-run" in sys.argv:
+                  print(f"Would release v{new} (from v{version})")
+                  print(new_changelog[:2000])
+                  return
+              (root / "CHANGELOG.md").write_text(new_changelog)
+              (root / "VERSION").write_text(new + "\n")
+              for init in root.rglob("__init__.py"):
+                  if "tests" in init.parts:
+                      continue
+                  text = init.read_text()
+                  fixed = re.sub(r'(__version__\s*=\s*")[^"]+(")',
+                                 rf"\g<1>{new}\g<2>", text)
+                  if fixed != text:
+                      init.write_text(fixed)
+                      print(f"Synced __version__ in {init}")
+              pyproject = root / "pyproject.toml"
+              if pyproject.exists():
+                  text = pyproject.read_text()
+                  fixed = re.sub(r'(?m)^(version\\s*=\\s*")[0-9]+\\.[0-9]+\\.[0-9]+(")',
+                                 rf"\\g<1>{new}\\g<2>", text, count=1)
+                  if fixed != text:
+                      pyproject.write_text(fixed)
+                      print("Synced pyproject.toml version")
+              out = os.environ.get("GITHUB_OUTPUT")
+              if out:
+                  with open(out, "a") as fh:
+                      fh.write(f"release=true\nversion={new}\n")
+              print(f"Prepared release v{new}")
+
+          if __name__ == "__main__":
+              main()
+          # prepare-release:end
+          PYEOF
+      - name: Prepare release files
+        id: prep
+        run: python3 /tmp/prepare_release.py
+      - name: Open release PR
+        if: steps.prep.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.prep.outputs.version }}
+        run: |
+          set -euo pipefail
+          existing="$(gh pr list --repo "$REPO" --state open --limit 100             --json headRefName,url             --jq '[.[] | select(.headRefName | startswith("release/"))]
+                  | .[0] // empty | "\(.headRefName) \(.url)"')"
+          if [ -n "$existing" ]; then
+            echo "Open release PR already exists ($existing); not duplicating."
+            exit 0
+          fi
+          BRANCH="release/v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "release: v$VERSION"             -m "Prepared by the monthly release workflow from the Unreleased changelog entries. Merging publishes tag v$VERSION and the GitHub Release via release.yml."
+          git push origin "$BRANCH"
+          gh pr create --repo "$REPO" --base "${{ github.event.repository.default_branch }}"             --head "$BRANCH" --title "release: v$VERSION"             --body "Monthly release PR prepared automatically from the \`## [Unreleased]\` changelog entries (VERSION bumped to $VERSION, entries moved under a dated heading).
+
+          Review the notes, then merge: release.yml will create tag \`v$VERSION\` and the GitHub Release from the changelog section verbatim.
+
+          Note: this PR was created with GITHUB_TOKEN, so Tests did not run automatically. Close and reopen it (or push a commit) to trigger the full CI matrix before merging."
