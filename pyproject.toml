@@ -30,7 +30,7 @@ dependencies = [
 [project.optional-dependencies]
 osint-tools = [
     "Sublist3r==1.0",
-    "pyhunter==1.7",
+    "pyhunter==2.1.0",
     "shodan==1.31.0",
     "intelx==0.8.1",
     "sherlock-project==0.16.2",
