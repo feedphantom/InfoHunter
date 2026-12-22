@@ -38,7 +38,7 @@ protobuf==6.32.1
 pyarrow==22.0.0
 pydeck==0.9.4
 Pygments==2.21.0
-pyhunter==1.7
+pyhunter==2.1.0
 pyparsing==3.3.3
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
