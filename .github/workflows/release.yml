@@ -39,7 +39,7 @@ jobs:
     steps:
       # Check out the merge commit itself, so VERSION and CHANGELOG.md are
       # read exactly as merged and the tag targets that same commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
 
