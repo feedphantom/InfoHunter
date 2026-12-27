@@ -4,7 +4,7 @@
 # it probes password-recovery flows, which is not passive, so the source
 # was removed (see README "Dependencies").
 Sublist3r==1.0
-pyhunter==1.7
+pyhunter==2.1.0
 shodan==1.31.0
 intelx==0.8.1
 sherlock-project==0.16.2
