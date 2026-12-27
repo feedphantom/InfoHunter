@@ -39,7 +39,7 @@ pyarrow==22.0.0
 pydeck==0.9.4
 Pygments==2.21.0
 pyhunter==1.7
-pyparsing==3.3.3
+pyparsing==3.3.4
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 python-whois==0.9.6
@@ -62,11 +62,11 @@ toml==0.10.2
 tornado==6.6.2
 typing_extensions==4.16.0
 tzdata==2026.6
-urllib3==2.8.0
+urllib3==2.8.1
 watchdog==7.1.1
-xlsxwriter==3.3.5
+xlsxwriter==3.3.7
 
-PyYAML==6.0.4; python_version < "3.14"
+PyYAML==6.0.5; python_version < "3.14"
 PyYAML==6.0.3; python_version >= "3.14"
 sherlock-project==0.16.2
 maigret==0.6.7
