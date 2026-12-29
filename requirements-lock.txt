@@ -33,7 +33,7 @@ numpy==2.5.5; python_version >= "3.12"
 numpy==2.4.6; python_version < "3.12"
 packaging==25.0
 pandas==3.1.2
-pillow==11.3.0
+pillow==13.0.0
 protobuf==6.32.1
 pyarrow==22.0.0
 pydeck==0.9.4
