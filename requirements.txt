@@ -4,7 +4,7 @@
 # (extra [pdf]); see pyproject.toml and README "Dependencies".
 # The suite installer installs core + both optional files so a suite
 # install keeps the full feature set.
-streamlit==1.68.0
+streamlit==1.69.0
 requests==2.34.2
 truststore==0.10.5
 python-dotenv==1.2.4
