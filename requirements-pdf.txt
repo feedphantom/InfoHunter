@@ -1,2 +1,2 @@
 # Optional extra [pdf]: PDF report generation.
-reportlab==5.1.3
+reportlab==5.2.0
