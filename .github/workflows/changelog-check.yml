@@ -34,7 +34,7 @@ jobs:
             echo "::error::This PR does not touch CHANGELOG.md. Add an entry under '## [Unreleased]' (Added/Changed/Fixed), or apply the 'no-changelog' label for docs/CI-only changes."
             exit 1
           fi
-          if ! git diff "$BASE_SHA"...HEAD -- CHANGELOG.md | grep -q '^+.*^- '; then
+          if ! git diff "$BASE_SHA"...HEAD -- CHANGELOG.md | grep -q '^+- '; then
             echo "::error::CHANGELOG.md changed but no new '- ' entry was added. Add your line under '## [Unreleased]'."
             exit 1
           fi

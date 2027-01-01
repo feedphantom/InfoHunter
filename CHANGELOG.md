@@ -7,6 +7,11 @@ See `RELEASING.md` for how a release is cut; tags and GitHub Releases are publis
 
 ## [Unreleased]
 
+### Fixed
+
+- Changelog check: corrected the grep pattern so added `Unreleased`
+  entries are detected.
+
 ### Changed
 
 - Release automation documented: a monthly workflow prepares the
